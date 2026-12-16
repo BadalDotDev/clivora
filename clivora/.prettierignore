@@ -1,6 +1,0 @@
-node_modules
-dist
-.next
-coverage
-pnpm-lock.yaml
-next-env.d.ts
