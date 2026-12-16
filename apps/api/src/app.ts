@@ -1,0 +1,47 @@
+import { healthResponseSchema, type HealthResponse } from '@clivora/shared';
+import cors from 'cors';
+import express, { type ErrorRequestHandler, type Express } from 'express';
+import helmet from 'helmet';
+import type { Config } from './config';
+
+export function createApp(config: Config): Express {
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin || origin === config.webOrigin) {
+          callback(null, true);
+          return;
+        }
+
+        callback(null, false);
+      },
+    }),
+  );
+  app.use(express.json({ limit: '100kb' }));
+
+  app.get('/health', (_req, res) => {
+    const body: HealthResponse = healthResponseSchema.parse({
+      status: 'ok',
+      service: 'clivora-api',
+      version: config.version,
+      time: new Date().toISOString(),
+    });
+    res.json(body);
+  });
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: 'not_found' });
+  });
+
+  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+    console.error(err);
+    res.status(500).json({ error: 'internal_error' });
+  };
+  app.use(onError);
+
+  return app;
+}

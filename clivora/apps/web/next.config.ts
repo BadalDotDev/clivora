@@ -1,0 +1,10 @@
+import type { NextConfig } from 'next';
+
+const config: NextConfig = {
+  // The shared package ships TypeScript source, so Next has to compile it.
+  transpilePackages: ['@clivora/shared'],
+  // Linting runs at the repo root (pnpm lint), not inside next build.
+  eslint: { ignoreDuringBuilds: true },
+};
+
+export default config;
