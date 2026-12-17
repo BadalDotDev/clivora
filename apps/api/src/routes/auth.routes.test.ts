@@ -63,10 +63,11 @@ function createTestApp() {
   return app;
 }
 
-const app = createTestApp();
+let app: ReturnType<typeof createTestApp>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  app = createTestApp();
 });
 
 describe('POST /auth/login', () => {
@@ -203,6 +204,92 @@ describe('POST /auth/login', () => {
 
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'internal_error' });
+  });
+
+  it('allows the maximum number of login requests and blocks the next one', async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    mocks.verifyPassword.mockResolvedValue(false);
+
+    // The first 10 requests should reach the login handler.
+    for (let i = 0; i < 10; i++) {
+      const res = await request(app).post('/auth/login').send({
+        email: 'unknown@clivora.test',
+        password: 'wrong-password',
+      });
+
+      expect(res.status).toBe(401);
+    }
+
+    // The 11th request should be blocked by the rate limiter.
+    const blockedResponse = await request(app).post('/auth/login').send({
+      email: 'unknown@clivora.test',
+      password: 'wrong-password',
+    });
+
+    expect(blockedResponse.status).toBe(429);
+    expect(blockedResponse.body.error).toBe('too_many_requests');
+
+    // The blocked request must not reach the database.
+    expect(mocks.findUnique).toHaveBeenCalledTimes(10);
+  });
+
+  it('uses CF-Connecting-IP instead of X-Forwarded-For for rate limiting', async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    mocks.verifyPassword.mockResolvedValue(false);
+
+    // All requests come from the same trusted client IP,
+    // but supply different X-Forwarded-For values.
+    for (let i = 0; i < 10; i++) {
+      const res = await request(app)
+        .post('/auth/login')
+        .set('CF-Connecting-IP', '49.34.238.37')
+        .set('X-Forwarded-For', `203.0.113.${i + 1}`)
+        .send({
+          email: 'unknown@clivora.test',
+          password: 'wrong-password',
+        });
+
+      expect(res.status).toBe(401);
+    }
+
+    // Changing X-Forwarded-For must not bypass the limit.
+    const blockedResponse = await request(app)
+      .post('/auth/login')
+      .set('CF-Connecting-IP', '49.34.238.37')
+      .set('X-Forwarded-For', '198.51.100.99')
+      .send({
+        email: 'unknown@clivora.test',
+        password: 'wrong-password',
+      });
+
+    expect(blockedResponse.status).toBe(429);
+    expect(mocks.findUnique).toHaveBeenCalledTimes(10);
+  });
+
+  it('does not apply the login rate limit to the /me endpoint', async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    mocks.verifyPassword.mockResolvedValue(false);
+
+    // Exhaust the login limit.
+    for (let i = 0; i < 10; i++) {
+      await request(app).post('/auth/login').send({
+        email: 'unknown@clivora.test',
+        password: 'wrong-password',
+      });
+    }
+
+    mocks.verifyAccessToken.mockResolvedValue({
+      userId: testUser.id,
+      role: testUser.role,
+      clinicId: testUser.clinicId,
+    });
+    mocks.findUnique.mockResolvedValue(testUser);
+
+    // /me should still work despite the exhausted login limit.
+    const res = await request(app).get('/auth/me').set('Authorization', 'Bearer valid-token');
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.id).toBe(testUser.id);
   });
 });
 
