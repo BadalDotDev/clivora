@@ -3,6 +3,7 @@ import cors from 'cors';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import helmet from 'helmet';
 import type { Config } from './config';
+import { createAuthRouter } from './routes/auth.routes';
 
 export function createApp(config: Config): Express {
   const app = express();
@@ -23,6 +24,7 @@ export function createApp(config: Config): Express {
   );
   app.use(express.json({ limit: '100kb' }));
 
+  app.use('/auth', createAuthRouter(config));
   app.get('/health', (_req, res) => {
     const body: HealthResponse = healthResponseSchema.parse({
       status: 'ok',

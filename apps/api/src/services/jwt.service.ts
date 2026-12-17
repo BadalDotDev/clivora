@@ -1,0 +1,62 @@
+import { SignJWT, jwtVerify } from 'jose';
+import { z } from 'zod';
+import { UserRole, type UserRole as UserRoleType } from '../../generated/prisma/enums';
+
+const JWT_ISSUER = 'clivora-api';
+const JWT_AUDIENCE = 'clivora-web';
+const ACCESS_TOKEN_EXPIRY = '15m';
+
+const accessTokenClaimsSchema = z.object({
+  sub: z.string().min(1),
+  role: z.nativeEnum(UserRole),
+  clinicId: z.string().uuid().nullable(),
+});
+
+export type AccessTokenPayload = {
+  userId: string;
+  role: UserRoleType;
+  clinicId: string | null;
+};
+
+function getSecretKey(secret: string): Uint8Array {
+  return new TextEncoder().encode(secret);
+}
+
+/**
+ * Creates a signed JWT access token for an authenticated user.
+ */
+export async function signAccessToken(user: AccessTokenPayload, secret: string): Promise<string> {
+  return new SignJWT({
+    role: user.role,
+    clinicId: user.clinicId,
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(user.userId)
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime(ACCESS_TOKEN_EXPIRY)
+    .sign(getSecretKey(secret));
+}
+
+/**
+ * Verifies a JWT and validates its application-specific claims.
+ */
+export async function verifyAccessToken(
+  token: string,
+  secret: string,
+): Promise<AccessTokenPayload> {
+  const { payload } = await jwtVerify(token, getSecretKey(secret), {
+    algorithms: ['HS256'],
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
+  });
+
+  const claims = accessTokenClaimsSchema.parse(payload);
+
+  return {
+    userId: claims.sub,
+    role: claims.role,
+    clinicId: claims.clinicId,
+  };
+}
