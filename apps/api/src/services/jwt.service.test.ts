@@ -1,0 +1,104 @@
+import { SignJWT } from 'jose';
+import { describe, expect, it } from 'vitest';
+import { UserRole } from '../../generated/prisma/enums';
+import { signAccessToken, verifyAccessToken } from './jwt.service';
+
+const TEST_SECRET = 'test-only-secret-that-is-at-least-32-characters';
+
+const testUser = {
+  userId: '550e8400-e29b-41d4-a716-446655440000',
+  role: UserRole.clinic_admin,
+  clinicId: '660e8400-e29b-41d4-a716-446655440000',
+};
+
+describe('signAccessToken', () => {
+  it('creates a verifiable access token', async () => {
+    const token = await signAccessToken(testUser, TEST_SECRET);
+
+    expect(typeof token).toBe('string');
+
+    const decoded = await verifyAccessToken(token, TEST_SECRET);
+
+    expect(decoded).toEqual(testUser);
+  });
+
+  it('preserves the user role and clinic ID', async () => {
+    const token = await signAccessToken(
+      {
+        ...testUser,
+        role: UserRole.doctor,
+      },
+      TEST_SECRET,
+    );
+
+    const decoded = await verifyAccessToken(token, TEST_SECRET);
+
+    expect(decoded.role).toBe(UserRole.doctor);
+    expect(decoded.clinicId).toBe(testUser.clinicId);
+  });
+
+  it('supports platform admins without a clinic ID', async () => {
+    const token = await signAccessToken(
+      {
+        userId: testUser.userId,
+        role: UserRole.platform_admin,
+        clinicId: null,
+      },
+      TEST_SECRET,
+    );
+
+    const decoded = await verifyAccessToken(token, TEST_SECRET);
+
+    expect(decoded.role).toBe(UserRole.platform_admin);
+    expect(decoded.clinicId).toBeNull();
+  });
+});
+
+describe('verifyAccessToken', () => {
+  it('rejects a token signed with a different secret', async () => {
+    const token = await signAccessToken(testUser, TEST_SECRET);
+
+    await expect(
+      verifyAccessToken(token, 'another-secret-that-is-at-least-32-chars'),
+    ).rejects.toThrow();
+  });
+
+  it('rejects a tampered token', async () => {
+    const token = await signAccessToken(testUser, TEST_SECRET);
+    const tamperedToken = `${token.slice(0, -5)}xxxxx`;
+
+    await expect(verifyAccessToken(tamperedToken, TEST_SECRET)).rejects.toThrow();
+  });
+
+  it('rejects expired tokens', async () => {
+    const token = await new SignJWT({
+      role: testUser.role,
+      clinicId: testUser.clinicId,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(testUser.userId)
+      .setIssuer('clivora-api')
+      .setAudience('clivora-web')
+      .setIssuedAt(Math.floor(Date.now() / 1000) - 120)
+      .setExpirationTime(Math.floor(Date.now() / 1000) - 60)
+      .sign(new TextEncoder().encode(TEST_SECRET));
+
+    await expect(verifyAccessToken(token, TEST_SECRET)).rejects.toThrow();
+  });
+
+  it('rejects tokens with invalid roles', async () => {
+    const token = await new SignJWT({
+      role: 'super_admin',
+      clinicId: testUser.clinicId,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(testUser.userId)
+      .setIssuer('clivora-api')
+      .setAudience('clivora-web')
+      .setIssuedAt()
+      .setExpirationTime('15m')
+      .sign(new TextEncoder().encode(TEST_SECRET));
+
+    await expect(verifyAccessToken(token, TEST_SECRET)).rejects.toThrow();
+  });
+});

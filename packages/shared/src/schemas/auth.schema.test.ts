@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loginSchema } from './auth.schema';
+import { loginSchema, passwordSchema } from './auth.schema';
 
 describe('loginSchema', () => {
   it('accepts valid login credentials', () => {
@@ -59,5 +59,24 @@ describe('loginSchema', () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it('rejects passwords exceeding 72 bytes', () => {
+    const result = passwordSchema.safeParse('a'.repeat(73));
+
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects Unicode passwords exceeding 72 bytes', () => {
+    // Each emoji uses 4 UTF-8 bytes.
+    const result = passwordSchema.safeParse('😀'.repeat(19));
+
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts passwords within the 72-byte limit', () => {
+    const result = passwordSchema.safeParse('😀'.repeat(18));
+
+    expect(result.success).toBe(true);
   });
 });

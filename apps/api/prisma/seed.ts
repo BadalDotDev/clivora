@@ -1,4 +1,4 @@
-import { hash } from 'bcryptjs';
+import { hashPassword } from '../src/services/password.service';
 import { prisma } from '../src/lib/prisma';
 
 async function main() {
@@ -30,7 +30,7 @@ async function main() {
   }
 
   // Convert the original password into a secure hash.
-  const passwordHash = await hash(password, 12);
+  const passwordHash = await hashPassword(password);
 
   // Create the initial platform administrator.
   const admin = await prisma.user.create({

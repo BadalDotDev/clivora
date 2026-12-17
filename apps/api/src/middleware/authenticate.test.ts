@@ -1,0 +1,104 @@
+import express, { type ErrorRequestHandler } from 'express';
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { UserRole } from '../../generated/prisma/enums';
+import { loadConfig } from '../config';
+
+const mocks = vi.hoisted(() => ({
+  verifyAccessToken: vi.fn(),
+}));
+
+vi.mock('../services/jwt.service', () => ({
+  verifyAccessToken: mocks.verifyAccessToken,
+}));
+
+import { authenticate, type AuthenticatedRequest } from './authenticate';
+
+const TEST_JWT_SECRET = 'test-only-secret-that-is-at-least-32-characters';
+
+const config = loadConfig({
+  NODE_ENV: 'test',
+  JWT_SECRET: TEST_JWT_SECRET,
+});
+
+const authenticatedUser = {
+  userId: '550e8400-e29b-41d4-a716-446655440000',
+  role: UserRole.clinic_admin,
+  clinicId: '660e8400-e29b-41d4-a716-446655440000',
+};
+
+function createTestApp() {
+  const app = express();
+
+  app.get('/protected', authenticate(config), (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+
+    res.status(200).json({
+      message: 'Access granted',
+      user: authReq.user,
+    });
+  });
+
+  const errorHandler: ErrorRequestHandler = (_err, _req, res, _next) => {
+    res.status(500).json({ error: 'internal_error' });
+  };
+
+  app.use(errorHandler);
+
+  return app;
+}
+
+const app = createTestApp();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('authenticate middleware', () => {
+  it('allows requests with a valid access token', async () => {
+    mocks.verifyAccessToken.mockResolvedValue(authenticatedUser);
+
+    const res = await request(app).get('/protected').set('Authorization', 'Bearer valid-token');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      message: 'Access granted',
+      user: authenticatedUser,
+    });
+
+    expect(mocks.verifyAccessToken).toHaveBeenCalledWith('valid-token', TEST_JWT_SECRET);
+  });
+
+  it('rejects requests without an authorization header', async () => {
+    const res = await request(app).get('/protected');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.verifyAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects authorization headers without the Bearer scheme', async () => {
+    const res = await request(app).get('/protected').set('Authorization', 'Basic some-token');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.verifyAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects an empty Bearer token', async () => {
+    const res = await request(app).get('/protected').set('Authorization', 'Bearer ');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.verifyAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid or expired access tokens', async () => {
+    mocks.verifyAccessToken.mockRejectedValue(new Error('Invalid or expired token'));
+
+    const res = await request(app).get('/protected').set('Authorization', 'Bearer invalid-token');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+  });
+});

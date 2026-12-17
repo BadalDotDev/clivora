@@ -1,10 +1,25 @@
 import { healthResponseSchema } from '@clivora/shared';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import { loadConfig } from './config';
 
-const config = loadConfig({ NODE_ENV: 'test', WEB_ORIGIN: 'http://localhost:3000' });
+vi.mock('./lib/prisma', () => ({
+  prisma: {
+    user: {
+      findUnique: vi.fn(),
+    },
+  },
+}));
+
+const TEST_JWT_SECRET = 'test-only-secret-that-is-at-least-32-characters';
+
+const config = loadConfig({
+  NODE_ENV: 'test',
+  WEB_ORIGIN: 'http://localhost:3000',
+  JWT_SECRET: TEST_JWT_SECRET,
+});
+
 const app = createApp(config);
 
 describe('GET /health', () => {
@@ -40,19 +55,31 @@ describe('unknown routes', () => {
 
 describe('loadConfig', () => {
   it('uses defaults', () => {
-    const loaded = loadConfig({});
+    const loaded = loadConfig({ JWT_SECRET: TEST_JWT_SECRET });
 
     expect(loaded.port).toBe(4000);
     expect(loaded.webOrigin).toBe('http://localhost:3000');
   });
 
+  it('rejects a missing JWT secret', () => {
+    expect(() => loadConfig({})).toThrow(/Invalid environment/);
+  });
+
   it('strips a trailing slash from WEB_ORIGIN', () => {
-    expect(loadConfig({ WEB_ORIGIN: 'https://clivora.example.com/' }).webOrigin).toBe(
-      'https://clivora.example.com',
-    );
+    expect(
+      loadConfig({
+        WEB_ORIGIN: 'https://clivora.example.com/',
+        JWT_SECRET: TEST_JWT_SECRET,
+      }).webOrigin,
+    ).toBe('https://clivora.example.com');
   });
 
   it('rejects an invalid port', () => {
-    expect(() => loadConfig({ PORT: 'abc' })).toThrow(/Invalid environment/);
+    expect(() =>
+      loadConfig({
+        PORT: 'abc',
+        JWT_SECRET: TEST_JWT_SECRET,
+      }),
+    ).toThrow(/Invalid environment/);
   });
 });
