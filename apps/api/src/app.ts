@@ -30,6 +30,7 @@ export function createApp(config: Config): Express {
       remoteAddress: req.socket.remoteAddress,
       xForwardedFor: req.get('x-forwarded-for'),
       cfRay: req.get('cf-ray'),
+      cfConnectingIp: req.get('cf-connecting-ip'),
     });
 
     next();
