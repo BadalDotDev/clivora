@@ -24,17 +24,6 @@ export function createApp(config: Config): Express {
   );
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/auth/login', (req, res, next) => {
-    console.info('[proxy-diagnostic]', {
-      ip: req.ip,
-      remoteAddress: req.socket.remoteAddress,
-      xForwardedFor: req.get('x-forwarded-for'),
-      cfRay: req.get('cf-ray'),
-      cfConnectingIp: req.get('cf-connecting-ip'),
-    });
-
-    next();
-  });
   app.use('/auth', createAuthRouter(config));
   app.get('/health', (_req, res) => {
     const body: HealthResponse = healthResponseSchema.parse({
