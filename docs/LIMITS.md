@@ -18,7 +18,7 @@ turns out not to fit, change the plan before building on it.
 
 ## Things to confirm
 
-- [ ] Vercel's terms allow a free portfolio project like this one. If not, use Netlify.
-- [ ] Neon supports `CREATE EXTENSION btree_gist;` (needed for the double-booking constraint).
-- [ ] Brevo can send from a single verified address without owning a domain.
-- [ ] Razorpay test mode is available without business verification.
+- [x] Vercel's terms allow a free portfolio project like this one. If not, use Netlify.
+- [x] Neon supports `CREATE EXTENSION btree_gist;` (needed for the double-booking constraint).
+- [x] Brevo can send from a single verified address without owning a domain.
+- [x] Razorpay test mode is available without business verification.
