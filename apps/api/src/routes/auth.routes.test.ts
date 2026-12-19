@@ -3,6 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '../../generated/prisma/enums';
 import { loadConfig } from '../config';
+import cookieParser from 'cookie-parser';
 
 // Create mock functions that can be shared with vi.mock factories.
 const mocks = vi.hoisted(() => ({
@@ -10,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   verifyPassword: vi.fn(),
   signAccessToken: vi.fn(),
   verifyAccessToken: vi.fn(),
+  signRefreshToken: vi.fn(),
+  verifyRefreshToken: vi.fn(),
 }));
 
 // Mock Prisma so these tests never connect to the database.
@@ -28,15 +31,19 @@ vi.mock('../services/password.service', () => ({
 vi.mock('../services/jwt.service', () => ({
   signAccessToken: mocks.signAccessToken,
   verifyAccessToken: mocks.verifyAccessToken,
+  signRefreshToken: mocks.signRefreshToken,
+  verifyRefreshToken: mocks.verifyRefreshToken,
 }));
 
 import { createAuthRouter } from './auth.routes';
 
 const TEST_JWT_SECRET = 'test-only-secret-that-is-at-least-32-characters';
+const TEST_JWT_REFRESH_SECRET = 'test-only-refresh-secret-that-is-at-least-32-characters';
 
 const config = loadConfig({
   NODE_ENV: 'test',
   JWT_SECRET: TEST_JWT_SECRET,
+  JWT_REFRESH_SECRET: TEST_JWT_REFRESH_SECRET,
 });
 
 const testUser = {
@@ -52,6 +59,8 @@ function createTestApp() {
   const app = express();
 
   app.use(express.json());
+  app.use(cookieParser());
+
   app.use('/auth', createAuthRouter(config));
 
   const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -75,6 +84,7 @@ describe('POST /auth/login', () => {
     mocks.findUnique.mockResolvedValue(testUser);
     mocks.verifyPassword.mockResolvedValue(true);
     mocks.signAccessToken.mockResolvedValue('test-access-token');
+    mocks.signRefreshToken.mockResolvedValue('test-refresh-token');
 
     const res = await request(app).post('/auth/login').send({
       email: 'ADMIN@CLIVORA.TEST',
@@ -82,6 +92,16 @@ describe('POST /auth/login', () => {
     });
 
     expect(res.status).toBe(200);
+    expect(res.headers['set-cookie']).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('clivora_refresh_token='),
+        expect.stringContaining('HttpOnly'),
+        expect.stringContaining('SameSite=Lax'),
+        expect.stringContaining('Path=/auth'),
+      ]),
+    );
+
+    expect(res.headers?.['set-cookie']?.[0]).toContain('Max-Age=604800');
     expect(res.body).toEqual({
       accessToken: 'test-access-token',
       user: {
@@ -290,6 +310,213 @@ describe('POST /auth/login', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.user.id).toBe(testUser.id);
+  });
+});
+
+describe('POST /auth/refresh', () => {
+  const validOrigin = config.webOrigin;
+
+  it('returns a new access token with a valid refresh cookie', async () => {
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+    });
+    mocks.findUnique.mockResolvedValue(testUser);
+    mocks.signAccessToken.mockResolvedValue('new-access-token');
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      accessToken: 'new-access-token',
+    });
+
+    expect(mocks.verifyRefreshToken).toHaveBeenCalledWith(
+      'test-refresh-token',
+      TEST_JWT_REFRESH_SECRET,
+    );
+
+    expect(mocks.findUnique).toHaveBeenCalledWith({
+      where: { id: testUser.id },
+      select: {
+        id: true,
+        role: true,
+        clinicId: true,
+        isActive: true,
+      },
+    });
+
+    expect(mocks.signAccessToken).toHaveBeenCalledWith(
+      {
+        userId: testUser.id,
+        role: testUser.role,
+        clinicId: testUser.clinicId,
+      },
+      TEST_JWT_SECRET,
+    );
+  });
+
+  it('rejects requests without a refresh cookie', async () => {
+    const res = await request(app).post('/auth/refresh').set('Origin', validOrigin);
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.verifyRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid refresh tokens', async () => {
+    mocks.verifyRefreshToken.mockRejectedValue(new Error('Invalid token'));
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=invalid-token');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejects requests without an Origin header', async () => {
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'invalid_origin' });
+    expect(mocks.verifyRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects requests from an unexpected origin', async () => {
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', 'https://malicious.example')
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'invalid_origin' });
+    expect(mocks.verifyRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects deactivated users', async () => {
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+    });
+    mocks.findUnique.mockResolvedValue({
+      ...testUser,
+      isActive: false,
+    });
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.signAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects users that no longer exist', async () => {
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+    });
+    mocks.findUnique.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.signAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('passes unexpected database errors to the error handler', async () => {
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+    });
+    mocks.findUnique.mockRejectedValue(new Error('Database unavailable'));
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'internal_error' });
+  });
+
+  it('uses the latest role and clinic ID from the database', async () => {
+    const updatedUser = {
+      ...testUser,
+      role: UserRole.platform_admin,
+      clinicId: null,
+    };
+
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+    });
+    mocks.findUnique.mockResolvedValue(updatedUser);
+    mocks.signAccessToken.mockResolvedValue('updated-access-token');
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', config.webOrigin)
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(res.status).toBe(200);
+    expect(res.body.accessToken).toBe('updated-access-token');
+
+    expect(mocks.signAccessToken).toHaveBeenCalledWith(
+      {
+        userId: testUser.id,
+        role: UserRole.platform_admin,
+        clinicId: null,
+      },
+      TEST_JWT_SECRET,
+    );
+  });
+});
+
+describe('POST /auth/logout', () => {
+  it('clears the refresh cookie', async () => {
+    const res = await request(app).post('/auth/logout').set('Origin', config.webOrigin);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      message: 'logged_out',
+    });
+
+    const cookies = res.headers['set-cookie'];
+
+    expect(cookies).toBeDefined();
+    expect(cookies?.[0]).toContain('clivora_refresh_token=');
+    expect(cookies?.[0]).toContain('Expires=Thu, 01 Jan 1970');
+    expect(cookies?.[0]).toContain('Path=/auth');
+  });
+
+  it('rejects requests without an Origin header', async () => {
+    const res = await request(app).post('/auth/logout');
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({
+      error: 'invalid_origin',
+    });
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('rejects requests from an unexpected origin', async () => {
+    const res = await request(app).post('/auth/logout').set('Origin', 'https://malicious.example');
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({
+      error: 'invalid_origin',
+    });
+    expect(res.headers['set-cookie']).toBeUndefined();
   });
 });
 
