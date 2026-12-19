@@ -13,10 +13,32 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters.'),
 
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters.'),
+
+  BREVO_SMTP_USER: z.string().trim().min(1).optional(),
+  BREVO_SMTP_KEY: z.string().trim().min(1).optional(),
+  EMAIL_FROM: z.string().trim().email().optional(),
+});
+
+const validatedEnvSchema = envSchema.superRefine((values, ctx) => {
+  if (values.NODE_ENV !== 'production') {
+    return;
+  }
+
+  const requiredFields = ['BREVO_SMTP_USER', 'BREVO_SMTP_KEY', 'EMAIL_FROM'] as const;
+
+  for (const field of requiredFields) {
+    if (!values[field]) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [field],
+        message: `${field} is required in production.`,
+      });
+    }
+  }
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
-  const parsed = envSchema.safeParse(env);
+  const parsed = validatedEnvSchema.safeParse(env);
 
   if (!parsed.success) {
     throw new Error(`Invalid environment: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`);
@@ -31,6 +53,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     version: values.APP_VERSION,
     jwtSecret: values.JWT_SECRET,
     jwtRefreshSecret: values.JWT_REFRESH_SECRET,
+    email: {
+      brevoSmtpUser: values.BREVO_SMTP_USER,
+      brevoSmtpKey: values.BREVO_SMTP_KEY,
+      from: values.EMAIL_FROM,
+    },
   };
 }
 

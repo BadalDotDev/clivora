@@ -29,4 +29,59 @@ describe('loadConfig', () => {
 
     expect(() => loadConfig(env)).toThrow(/Invalid environment/);
   });
+
+  it('loads email configuration when provided', () => {
+    const config = loadConfig({
+      ...validEnv,
+      BREVO_SMTP_USER: 'smtp-user',
+      BREVO_SMTP_KEY: 'smtp-key',
+      EMAIL_FROM: 'noreply@clivora.com',
+    });
+
+    expect(config.email).toEqual({
+      brevoSmtpUser: 'smtp-user',
+      brevoSmtpKey: 'smtp-key',
+      from: 'noreply@clivora.com',
+    });
+  });
+
+  it('allows missing email configuration outside production', () => {
+    const config = loadConfig(validEnv);
+
+    expect(config.email).toEqual({
+      brevoSmtpUser: undefined,
+      brevoSmtpKey: undefined,
+      from: undefined,
+    });
+  });
+
+  it('rejects missing email configuration in production', () => {
+    expect(() =>
+      loadConfig({
+        ...validEnv,
+        NODE_ENV: 'production',
+      }),
+    ).toThrow(/Invalid environment/);
+  });
+
+  it('rejects an invalid sender email address', () => {
+    expect(() =>
+      loadConfig({
+        ...validEnv,
+        EMAIL_FROM: 'not-an-email',
+      }),
+    ).toThrow(/Invalid environment/);
+  });
+
+  it('accepts complete email configuration in production', () => {
+    const config = loadConfig({
+      ...validEnv,
+      NODE_ENV: 'production',
+      BREVO_SMTP_USER: 'smtp-user',
+      BREVO_SMTP_KEY: 'smtp-key',
+      EMAIL_FROM: 'noreply@clivora.com',
+    });
+
+    expect(config.email.from).toBe('noreply@clivora.com');
+  });
 });
