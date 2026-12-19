@@ -1,7 +1,12 @@
 import { SignJWT } from 'jose';
 import { describe, expect, it } from 'vitest';
 import { UserRole } from '../../generated/prisma/enums';
-import { signAccessToken, verifyAccessToken } from './jwt.service';
+import {
+  signAccessToken,
+  verifyAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from './jwt.service';
 
 const TEST_SECRET = 'test-only-secret-that-is-at-least-32-characters';
 
@@ -100,5 +105,62 @@ describe('verifyAccessToken', () => {
       .sign(new TextEncoder().encode(TEST_SECRET));
 
     await expect(verifyAccessToken(token, TEST_SECRET)).rejects.toThrow();
+  });
+});
+
+describe('signRefreshToken', () => {
+  it('creates a verifiable refresh token', async () => {
+    const token = await signRefreshToken(testUser.userId, TEST_SECRET);
+
+    const decoded = await verifyRefreshToken(token, TEST_SECRET);
+
+    expect(decoded).toEqual({
+      userId: testUser.userId,
+    });
+  });
+
+  it('rejects a refresh token signed with a different secret', async () => {
+    const token = await signRefreshToken(testUser.userId, TEST_SECRET);
+
+    await expect(
+      verifyRefreshToken(token, 'another-secret-that-is-at-least-32-chars'),
+    ).rejects.toThrow();
+  });
+
+  it('rejects an access token used as a refresh token', async () => {
+    const token = await signAccessToken(testUser, TEST_SECRET);
+
+    await expect(verifyRefreshToken(token, TEST_SECRET)).rejects.toThrow();
+  });
+
+  it('rejects an expired refresh token', async () => {
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(testUser.userId)
+      .setIssuer('clivora-api')
+      .setAudience('clivora-web-refresh')
+      .setIssuedAt(Math.floor(Date.now() / 1000) - 120)
+      .setExpirationTime(Math.floor(Date.now() / 1000) - 60)
+      .sign(new TextEncoder().encode(TEST_SECRET));
+
+    await expect(verifyRefreshToken(token, TEST_SECRET)).rejects.toThrow();
+  });
+
+  it('rejects a refresh token used as an access token', async () => {
+    const token = await signRefreshToken(testUser.userId, TEST_SECRET);
+
+    await expect(verifyAccessToken(token, TEST_SECRET)).rejects.toThrow();
+  });
+
+  it('rejects a refresh token without an expiration claim', async () => {
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(testUser.userId)
+      .setIssuer('clivora-api')
+      .setAudience('clivora-web-refresh')
+      .setIssuedAt()
+      .sign(new TextEncoder().encode(TEST_SECRET));
+
+    await expect(verifyRefreshToken(token, TEST_SECRET)).rejects.toThrow();
   });
 });

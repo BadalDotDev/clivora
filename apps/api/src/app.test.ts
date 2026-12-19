@@ -13,11 +13,13 @@ vi.mock('./lib/prisma', () => ({
 }));
 
 const TEST_JWT_SECRET = 'test-only-secret-that-is-at-least-32-characters';
+const TEST_JWT_REFRESH_SECRET = 'test-only-refresh-secret-that-is-at-least-32-characters';
 
 const config = loadConfig({
   NODE_ENV: 'test',
   WEB_ORIGIN: 'http://localhost:3000',
   JWT_SECRET: TEST_JWT_SECRET,
+  JWT_REFRESH_SECRET: TEST_JWT_REFRESH_SECRET,
 });
 
 const app = createApp(config);
@@ -55,7 +57,10 @@ describe('unknown routes', () => {
 
 describe('loadConfig', () => {
   it('uses defaults', () => {
-    const loaded = loadConfig({ JWT_SECRET: TEST_JWT_SECRET });
+    const loaded = loadConfig({
+      JWT_SECRET: TEST_JWT_SECRET,
+      JWT_REFRESH_SECRET: TEST_JWT_REFRESH_SECRET,
+    });
 
     expect(loaded.port).toBe(4000);
     expect(loaded.webOrigin).toBe('http://localhost:3000');
@@ -70,6 +75,7 @@ describe('loadConfig', () => {
       loadConfig({
         WEB_ORIGIN: 'https://clivora.example.com/',
         JWT_SECRET: TEST_JWT_SECRET,
+        JWT_REFRESH_SECRET: TEST_JWT_REFRESH_SECRET,
       }).webOrigin,
     ).toBe('https://clivora.example.com');
   });
@@ -79,6 +85,7 @@ describe('loadConfig', () => {
       loadConfig({
         PORT: 'abc',
         JWT_SECRET: TEST_JWT_SECRET,
+        JWT_REFRESH_SECRET: TEST_JWT_REFRESH_SECRET,
       }),
     ).toThrow(/Invalid environment/);
   });

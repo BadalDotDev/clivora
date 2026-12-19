@@ -11,6 +11,8 @@ const envSchema = z.object({
 
   // Secret used to sign and verify JWT access tokens.
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters.'),
+
+  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters.'),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
@@ -28,6 +30,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     webOrigin: new URL(values.WEB_ORIGIN).origin,
     version: values.APP_VERSION,
     jwtSecret: values.JWT_SECRET,
+    jwtRefreshSecret: values.JWT_REFRESH_SECRET,
   };
 }
 

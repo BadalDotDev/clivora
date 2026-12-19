@@ -15,10 +15,12 @@ vi.mock('../services/jwt.service', () => ({
 import { authenticate, type AuthenticatedRequest } from './authenticate';
 
 const TEST_JWT_SECRET = 'test-only-secret-that-is-at-least-32-characters';
+const TEST_JWT_REFRESH_SECRET = 'test-only-refresh-secret-that-is-at-least-32-characters';
 
 const config = loadConfig({
   NODE_ENV: 'test',
   JWT_SECRET: TEST_JWT_SECRET,
+  JWT_REFRESH_SECRET: TEST_JWT_REFRESH_SECRET,
 });
 
 const authenticatedUser = {
