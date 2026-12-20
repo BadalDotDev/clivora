@@ -30,14 +30,20 @@ For a feature or meaningful code change:
 
 1. Understand the requirement and inspect the existing implementation.
 2. Identify affected files, dependencies, risks, and tests.
-3. Present a concise implementation plan.
-4. Wait for approval when the scope or architectural decisions need confirmation.
-5. Implement incrementally.
-6. Run relevant tests and repository checks.
-7. Review the complete diff for correctness, security, and unintended changes.
-8. Report changed files, test results, and remaining risks.
+3. Assess documentation impact using the ownership rules in `AGENTS.md`.
+4. Present a concise implementation plan, including documentation changes.
+5. Wait for approval when the scope or architectural decisions need confirmation.
+6. Implement incrementally.
+7. Update affected documentation to reflect implemented behavior.
+8. Run relevant tests and repository checks.
+9. Review the complete diff for correctness, security, documentation accuracy, and unintended changes.
+10. Report changed files, test results, documentation decisions, and remaining risks.
 
 Use the `implement-feature` skill for this workflow.
+
+If no documentation update is necessary, explain why in the pull request description.
+
+Never document planned behavior as if it were already implemented.
 
 ## 4. Tool responsibilities
 

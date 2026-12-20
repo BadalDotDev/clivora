@@ -58,6 +58,42 @@ and an approved scope.
 - Prefer explicit, readable code over clever or overly generic implementations.
 - Update documentation when behavior, setup, architecture, or decisions change.
 
+### Documentation ownership and maintenance
+
+Documentation must describe the current, implemented state of the repository.
+
+Use these ownership boundaries:
+
+- `README.md`: project overview and entry point for developers.
+- `docs/SETUP.md`: local development setup, environment variables, and external services.
+- `docs/LIMITS.md`: demo limitations, exclusions, and known constraints.
+- `docs/architecture/overview.md`: current system architecture, application boundaries, data flow, and important technical decisions.
+- `docs/engineering/ai-assisted-development.md`: AI-assisted development workflow and agent conventions.
+- `docs/engineering/security-guidelines.md`: security requirements and security-sensitive implementation practices.
+- `docs/engineering/testing-strategy.md`: testing levels, tools, and verification expectations.
+- `AGENTS.md`: repository-wide instructions that apply to all AI coding agents.
+- `.agents/skills/`: reusable, task-specific workflows for AI agents.
+
+When implementing a feature or changing existing behavior:
+
+1. Assess which documentation files are affected before implementation.
+2. Update existing documentation when the implementation changes something those documents describe.
+3. Update setup documentation when environment variables, dependencies, external services, or local development steps change.
+4. Update architecture documentation when application boundaries, data flow, integrations, or important technical decisions change.
+5. Update security and testing documentation when reusable security or testing practices change.
+6. Update AI instructions or skills only when a reusable agent workflow or repository-wide convention changes.
+7. Verify every documentation change against the implemented code and actual configuration.
+
+Do not:
+
+- Duplicate information across documents without a clear reason.
+- Create a new document for every feature.
+- Document planned behavior as if it were implemented.
+- Change owner-controlled product requirements, phase exit criteria, or project scope without explicit approval.
+- Add one-off implementation details to permanent agent instructions.
+
+If no documentation change is needed, record that decision in the pull request description and briefly explain why.
+
 ## 5. Security and data invariants
 
 These are mandatory:

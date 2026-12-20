@@ -33,7 +33,28 @@ Before implementation, summarize:
 
 Keep the change within the agreed scope. Ask one focused question if a missing decision blocks safe progress.
 
-## 3. Implement incrementally
+## 3. Assess documentation impact
+
+Before implementation, identify which documentation files may be affected.
+
+Use the documentation ownership rules in `AGENTS.md` to guide this assessment.
+
+Consider:
+
+- Architecture changes → `docs/architecture/overview.md`
+- Environment variables, dependencies, or service setup → `docs/SETUP.md`
+- Demo limitations or scope changes → `docs/LIMITS.md`
+- Security practices → `docs/engineering/security-guidelines.md`
+- Testing conventions → `docs/engineering/testing-strategy.md`
+- AI agent workflows or reusable conventions → `docs/engineering/ai-assisted-development.md`, `AGENTS.md`, or `.agents/skills/`
+
+Update only the documents affected by the actual implementation. Verify documentation against the code and configuration.
+
+If no documentation update is needed, record the reason in the PR description.
+
+Do not modify owner-controlled product requirements or phase exit criteria without explicit approval.
+
+## 4. Implement incrementally
 
 - Follow the existing architecture and coding conventions.
 - Prefer the smallest maintainable implementation.
@@ -46,7 +67,7 @@ Keep the change within the agreed scope. Ask one focused question if a missing d
 - Avoid unnecessary dependencies, abstractions, and unrelated refactoring.
 - Update relevant documentation when behavior or architecture changes.
 
-## 4. Test the behavior
+## 5. Test the behavior
 
 Add or update tests appropriate to the change.
 
@@ -70,7 +91,7 @@ Run focused tests during development, followed by applicable repository-wide che
 
 Never weaken or remove tests merely to obtain a passing result.
 
-## 5. Review the final changes
+## 6. Review the final changes
 
 Inspect the complete diff and Git status.
 
@@ -86,7 +107,7 @@ Check for:
 
 Report the changed files, verification results, and remaining risks.
 
-## 6. Human approval and Git workflow
+## 7. Human approval and Git workflow
 
 - Work on a focused branch, never directly on `main`.
 - Do not stage or commit before the required checks and review are complete.
