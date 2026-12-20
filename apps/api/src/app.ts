@@ -3,14 +3,21 @@ import cors from 'cors';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import helmet from 'helmet';
 import type { Config } from './config';
+import { prisma } from './lib/prisma';
 import { createAuthRouter } from './routes/auth.routes';
 import cookieParser from 'cookie-parser';
 import { createInviteRouter } from './routes/invite.routes';
 import { createEmailService } from './services/email.service';
+import { createPasswordResetService } from './services/password-reset.service';
 
 export function createApp(config: Config): Express {
   const app = express();
   const emailService = createEmailService(config);
+  const passwordResetService = createPasswordResetService({
+    prisma,
+    emailService,
+    webOrigin: config.webOrigin,
+  });
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(
@@ -28,7 +35,7 @@ export function createApp(config: Config): Express {
   );
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
-  app.use('/auth', createAuthRouter(config));
+  app.use('/auth', createAuthRouter(config, passwordResetService));
   app.use('/invites', createInviteRouter(config, emailService));
   app.get('/health', (_req, res) => {
     const body: HealthResponse = healthResponseSchema.parse({

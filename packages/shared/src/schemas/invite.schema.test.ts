@@ -86,6 +86,15 @@ describe('acceptDoctorInviteSchema', () => {
     ).toBe(false);
   });
 
+  it('rejects passwords shorter than 8 characters', () => {
+    expect(
+      acceptDoctorInviteSchema.safeParse({
+        ...validInput,
+        password: 'a'.repeat(7),
+      }).success,
+    ).toBe(false);
+  });
+
   it('rejects passwords exceeding bcrypt byte limits', () => {
     expect(
       acceptDoctorInviteSchema.safeParse({

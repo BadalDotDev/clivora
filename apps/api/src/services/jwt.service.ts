@@ -18,6 +18,7 @@ const accessTokenClaimsSchema = z.object({
 const refreshTokenClaimsSchema = z.object({
   sub: z.string().min(1),
   exp: z.number(),
+  tokenVersion: z.number().int().min(0),
 });
 
 export type AccessTokenPayload = {
@@ -28,6 +29,7 @@ export type AccessTokenPayload = {
 
 export type RefreshTokenPayload = {
   userId: string;
+  tokenVersion: number;
 };
 
 function getSecretKey(secret: string): Uint8Array {
@@ -76,10 +78,15 @@ export async function verifyAccessToken(
 /**
  * Creates a signed JWT refresh token for an authenticated user.
  */
-export async function signRefreshToken(userId: string, secret: string): Promise<string> {
-  return new SignJWT({})
+export async function signRefreshToken(
+  payload: RefreshTokenPayload,
+  secret: string,
+): Promise<string> {
+  return new SignJWT({
+    tokenVersion: payload.tokenVersion,
+  })
     .setProtectedHeader({ alg: 'HS256' })
-    .setSubject(userId)
+    .setSubject(payload.userId)
     .setIssuer(JWT_ISSUER)
     .setAudience(JWT_REFRESH_AUDIENCE)
     .setIssuedAt()
@@ -88,7 +95,7 @@ export async function signRefreshToken(userId: string, secret: string): Promise<
 }
 
 /**
- * Verifies a JWT refresh token and validates its subject.
+ * Verifies a JWT refresh token and validates its subject and token version.
  */
 export async function verifyRefreshToken(
   token: string,
@@ -104,5 +111,6 @@ export async function verifyRefreshToken(
 
   return {
     userId: claims.sub,
+    tokenVersion: claims.tokenVersion,
   };
 }

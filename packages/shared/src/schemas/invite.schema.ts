@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, passwordSchema } from './auth.schema';
+import { emailSchema, newPasswordSchema } from './auth.schema';
 
 /**
  * Request body for POST /invites/doctors.
@@ -20,7 +20,7 @@ export const acceptDoctorInviteSchema = z
   .object({
     token: z.string().trim().min(1, 'Invitation token is required.'),
     name: z.string().trim().min(1, 'Name is required.').max(100),
-    password: passwordSchema,
+    password: newPasswordSchema,
     specialty: z.string().trim().min(1, 'Specialty is required.').max(100),
   })
   .strict();

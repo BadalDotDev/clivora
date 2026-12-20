@@ -27,3 +27,31 @@ export function createLoginRateLimiter() {
     },
   });
 }
+
+export function createForgotPasswordRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many password reset requests. Please try again later.',
+    },
+  });
+}
+
+export function createResetPasswordRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many password reset attempts. Please try again later.',
+    },
+  });
+}

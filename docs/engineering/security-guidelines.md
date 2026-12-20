@@ -20,8 +20,12 @@ Security must be enforced at the API and database boundaries, not only in the fr
 - Refresh tokens are stored in HttpOnly cookies.
 - Refresh tokens must never be exposed to frontend JavaScript.
 - Validate token signatures, issuer, audience, and expiry.
+- Refresh tokens include `tokenVersion` and are rejected when missing or mismatched against the current database value.
 - Reject inactive or deleted staff accounts.
-- Apply rate limiting to login and OTP endpoints.
+- Apply rate limiting to login, password-reset, and OTP endpoints (`POST /auth/login`: 10 requests / 15 min, `POST /auth/forgot-password`: 5 requests / 15 min, `POST /auth/reset-password`: 10 requests / 15 min).
+- Password-reset tokens are generated with 32 cryptographically random bytes (64 lowercase hex characters), stored only as SHA-256 hashes, expire after one hour, and are single-use inside a database transaction.
+- `POST /auth/forgot-password` returns the same generic `202` response for known, unknown, and inactive accounts, including expected email-delivery failures when token cleanup succeeds, to avoid account enumeration. An unexpected token-cleanup failure is surfaced as a generic server error (`500`).
+- Completing a password reset increments `tokenVersion` transactionally, invalidating existing refresh tokens; existing access tokens remain valid until their normal 15-minute expiry.
 - Protect cookie-authenticated endpoints against cross-site request forgery.
 
 Do not introduce a different authentication mechanism without documenting and reviewing the decision.
@@ -77,7 +81,8 @@ Do not bypass database constraints to make application operations succeed.
 - Keep `.env.example` limited to variable names and safe placeholders.
 - Never expose private secrets through `NEXT_PUBLIC_` variables.
 - Do not include tokens, passwords, or credentials in logs.
-- Use separate credentials for development and production.
+- Development email logs redact recipient email addresses, text and HTML message bodies, reset URLs, and tokens across all email types.
+- Clivora intentionally uses one shared hosted environment for this portfolio demo (there is no separate staging or production infrastructure). Treat any operation against the shared hosted database as potentially affecting the live demo, and never run destructive database operations or unapproved migrations. Real production deployments should separate credentials and environments.
 - Rotate credentials if they are accidentally exposed.
 
 ## 8. API and browser security

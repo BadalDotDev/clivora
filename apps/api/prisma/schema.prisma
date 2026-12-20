@@ -97,14 +97,16 @@ model User {
   email        String   @unique
   name         String?
   passwordHash String   @map("password_hash")
+  tokenVersion Int      @default(0) @map("token_version")
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  clinic              Clinic?       @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  clinic              Clinic?              @relation(fields: [clinicId], references: [id], onDelete: Restrict)
   doctor              Doctor?
-  createdAppointments Appointment[] @relation("AppointmentCreator")
+  createdAppointments Appointment[]        @relation("AppointmentCreator")
   auditLogs           AuditLog[]
+  passwordResetTokens PasswordResetToken[]
 
   // Supports the doctor-to-user relationship within the same clinic.
   @@unique([id, clinicId])
@@ -128,6 +130,22 @@ model Invite {
   @@index([clinicId, email])
   @@index([expiresAt])
   @@map("invites")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
 }
 
 model Doctor {

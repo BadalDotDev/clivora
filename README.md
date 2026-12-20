@@ -5,8 +5,11 @@ Patients book as guests. Doctors, clinic admins and a platform admin use role-ba
 
 > Portfolio project. It runs on fake data only and must not be used with real patient information.
 
-**Status:** Phase 0 (foundations). The API has a health check and the web app shows it. Booking
-features come in later phases.
+**Status:** Phase 1 — In Progress. The PostgreSQL/Prisma schema and migrations, staff
+authentication API (login, refresh, logout, `/auth/me`), doctor invitation workflow, and Brevo
+email service are implemented. Password reset and `tokenVersion` refresh-token invalidation are
+implemented in the codebase, pending the approved database migration and API deployment for hosted
+activation. The web authentication experience and booking features come next.
 
 ## Stack
 
@@ -15,7 +18,7 @@ features come in later phases.
 | Web      | Next.js (App Router), TypeScript, Tailwind CSS |
 | API      | Node.js, Express, TypeScript, Zod              |
 | Shared   | `packages/shared`: Zod schemas and types       |
-| Database | PostgreSQL on Neon, via Prisma (Phase 1)       |
+| Database | PostgreSQL on Neon, via Prisma                 |
 | Video    | Agora (Phase 5)                                |
 | Payments | Razorpay, test mode only (Phase 4)             |
 | CI       | GitHub Actions                                 |

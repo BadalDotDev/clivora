@@ -38,7 +38,9 @@ export function createEmailService(config: Config, injectedTransport?: EmailTran
       if (config.nodeEnv === 'development') {
         console.info('[Email: development mode]', {
           from: config.email.from ?? 'noreply@localhost',
-          ...message,
+          subject: message.subject,
+          delivery: 'skipped_in_development',
+          bodyRedacted: true,
         });
         return;
       }
