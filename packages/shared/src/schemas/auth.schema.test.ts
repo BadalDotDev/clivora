@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loginSchema, passwordSchema } from './auth.schema';
+import { loginSchema, newPasswordSchema, passwordSchema } from './auth.schema';
 
 describe('loginSchema', () => {
   it('accepts valid login credentials', () => {
@@ -78,5 +78,37 @@ describe('loginSchema', () => {
     const result = passwordSchema.safeParse('😀'.repeat(18));
 
     expect(result.success).toBe(true);
+  });
+
+  it('still accepts a one-character password for login compatibility', () => {
+    const result = passwordSchema.safeParse('a');
+
+    expect(result.success).toBe(true);
+  });
+});
+
+describe('newPasswordSchema', () => {
+  it('accepts a password at the 8-character minimum', () => {
+    expect(newPasswordSchema.safeParse('a'.repeat(8)).success).toBe(true);
+  });
+
+  it('rejects passwords shorter than 8 characters', () => {
+    expect(newPasswordSchema.safeParse('a'.repeat(7)).success).toBe(false);
+  });
+
+  it('accepts passwords up to the 72-byte limit', () => {
+    expect(newPasswordSchema.safeParse('a'.repeat(72)).success).toBe(true);
+    // Each emoji uses 4 UTF-8 bytes (18 * 4 = 72 bytes).
+    expect(newPasswordSchema.safeParse('😀'.repeat(18)).success).toBe(true);
+  });
+
+  it('rejects passwords exceeding 128 characters', () => {
+    expect(newPasswordSchema.safeParse('a'.repeat(129)).success).toBe(false);
+  });
+
+  it('rejects passwords exceeding 72 UTF-8 bytes', () => {
+    expect(newPasswordSchema.safeParse('a'.repeat(73)).success).toBe(false);
+    // Each emoji uses 4 UTF-8 bytes (19 * 4 = 76 bytes).
+    expect(newPasswordSchema.safeParse('😀'.repeat(19)).success).toBe(false);
   });
 });

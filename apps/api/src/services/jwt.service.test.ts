@@ -109,18 +109,30 @@ describe('verifyAccessToken', () => {
 });
 
 describe('signRefreshToken', () => {
-  it('creates a verifiable refresh token', async () => {
-    const token = await signRefreshToken(testUser.userId, TEST_SECRET);
+  it('creates a verifiable refresh token with tokenVersion zero', async () => {
+    const token = await signRefreshToken({ userId: testUser.userId, tokenVersion: 0 }, TEST_SECRET);
 
     const decoded = await verifyRefreshToken(token, TEST_SECRET);
 
     expect(decoded).toEqual({
       userId: testUser.userId,
+      tokenVersion: 0,
+    });
+  });
+
+  it('creates a verifiable refresh token with a non-zero tokenVersion', async () => {
+    const token = await signRefreshToken({ userId: testUser.userId, tokenVersion: 3 }, TEST_SECRET);
+
+    const decoded = await verifyRefreshToken(token, TEST_SECRET);
+
+    expect(decoded).toEqual({
+      userId: testUser.userId,
+      tokenVersion: 3,
     });
   });
 
   it('rejects a refresh token signed with a different secret', async () => {
-    const token = await signRefreshToken(testUser.userId, TEST_SECRET);
+    const token = await signRefreshToken({ userId: testUser.userId, tokenVersion: 0 }, TEST_SECRET);
 
     await expect(
       verifyRefreshToken(token, 'another-secret-that-is-at-least-32-chars'),
@@ -134,7 +146,7 @@ describe('signRefreshToken', () => {
   });
 
   it('rejects an expired refresh token', async () => {
-    const token = await new SignJWT({})
+    const token = await new SignJWT({ tokenVersion: 0 })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(testUser.userId)
       .setIssuer('clivora-api')
@@ -147,13 +159,13 @@ describe('signRefreshToken', () => {
   });
 
   it('rejects a refresh token used as an access token', async () => {
-    const token = await signRefreshToken(testUser.userId, TEST_SECRET);
+    const token = await signRefreshToken({ userId: testUser.userId, tokenVersion: 0 }, TEST_SECRET);
 
     await expect(verifyAccessToken(token, TEST_SECRET)).rejects.toThrow();
   });
 
   it('rejects a refresh token without an expiration claim', async () => {
-    const token = await new SignJWT({})
+    const token = await new SignJWT({ tokenVersion: 0 })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(testUser.userId)
       .setIssuer('clivora-api')
@@ -162,5 +174,35 @@ describe('signRefreshToken', () => {
       .sign(new TextEncoder().encode(TEST_SECRET));
 
     await expect(verifyRefreshToken(token, TEST_SECRET)).rejects.toThrow();
+  });
+
+  it('rejects a refresh token without tokenVersion', async () => {
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(testUser.userId)
+      .setIssuer('clivora-api')
+      .setAudience('clivora-web-refresh')
+      .setIssuedAt()
+      .setExpirationTime('7d')
+      .sign(new TextEncoder().encode(TEST_SECRET));
+
+    await expect(verifyRefreshToken(token, TEST_SECRET)).rejects.toThrow();
+  });
+
+  it('rejects refresh tokens with negative, floating-point, string, or null tokenVersion', async () => {
+    const invalidVersions: unknown[] = [-1, 1.5, '0', null];
+
+    for (const tokenVersion of invalidVersions) {
+      const token = await new SignJWT({ tokenVersion })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setSubject(testUser.userId)
+        .setIssuer('clivora-api')
+        .setAudience('clivora-web-refresh')
+        .setIssuedAt()
+        .setExpirationTime('7d')
+        .sign(new TextEncoder().encode(TEST_SECRET));
+
+      await expect(verifyRefreshToken(token, TEST_SECRET)).rejects.toThrow();
+    }
   });
 });

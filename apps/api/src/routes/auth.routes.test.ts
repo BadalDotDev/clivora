@@ -36,6 +36,7 @@ vi.mock('../services/jwt.service', () => ({
 }));
 
 import { createAuthRouter } from './auth.routes';
+import { InvalidResetTokenError } from '../services/password-reset.service';
 
 const TEST_JWT_SECRET = 'test-only-secret-that-is-at-least-32-characters';
 const TEST_JWT_REFRESH_SECRET = 'test-only-refresh-secret-that-is-at-least-32-characters';
@@ -51,8 +52,14 @@ const testUser = {
   email: 'admin@clivora.test',
   role: UserRole.clinic_admin,
   clinicId: '660e8400-e29b-41d4-a716-446655440000',
+  tokenVersion: 0,
   isActive: true,
   passwordHash: 'stored-bcrypt-hash',
+};
+
+const mockPasswordResetService = {
+  requestPasswordReset: vi.fn(),
+  completePasswordReset: vi.fn(),
 };
 
 function createTestApp() {
@@ -61,7 +68,7 @@ function createTestApp() {
   app.use(express.json());
   app.use(cookieParser());
 
-  app.use('/auth', createAuthRouter(config));
+  app.use('/auth', createAuthRouter(config, mockPasswordResetService));
 
   const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(500).json({ error: 'internal_error' });
@@ -76,6 +83,8 @@ let app: ReturnType<typeof createTestApp>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockPasswordResetService.requestPasswordReset.mockResolvedValue(undefined);
+  mockPasswordResetService.completePasswordReset.mockResolvedValue(undefined);
   app = createTestApp();
 });
 
@@ -112,8 +121,9 @@ describe('POST /auth/login', () => {
       },
     });
 
-    // The password hash must never be returned.
+    // The password hash and tokenVersion must never be returned.
     expect(res.body.user.passwordHash).toBeUndefined();
+    expect(res.body.user.tokenVersion).toBeUndefined();
 
     expect(mocks.findUnique).toHaveBeenCalledWith({
       where: { email: 'admin@clivora.test' },
@@ -128,6 +138,14 @@ describe('POST /auth/login', () => {
         clinicId: testUser.clinicId,
       },
       TEST_JWT_SECRET,
+    );
+
+    expect(mocks.signRefreshToken).toHaveBeenCalledWith(
+      {
+        userId: testUser.id,
+        tokenVersion: testUser.tokenVersion,
+      },
+      TEST_JWT_REFRESH_SECRET,
     );
   });
 
@@ -319,6 +337,7 @@ describe('POST /auth/refresh', () => {
   it('returns a new access token with a valid refresh cookie', async () => {
     mocks.verifyRefreshToken.mockResolvedValue({
       userId: testUser.id,
+      tokenVersion: testUser.tokenVersion,
     });
     mocks.findUnique.mockResolvedValue(testUser);
     mocks.signAccessToken.mockResolvedValue('new-access-token');
@@ -345,6 +364,7 @@ describe('POST /auth/refresh', () => {
         role: true,
         clinicId: true,
         isActive: true,
+        tokenVersion: true,
       },
     });
 
@@ -403,6 +423,7 @@ describe('POST /auth/refresh', () => {
   it('rejects deactivated users', async () => {
     mocks.verifyRefreshToken.mockResolvedValue({
       userId: testUser.id,
+      tokenVersion: testUser.tokenVersion,
     });
     mocks.findUnique.mockResolvedValue({
       ...testUser,
@@ -422,6 +443,7 @@ describe('POST /auth/refresh', () => {
   it('rejects users that no longer exist', async () => {
     mocks.verifyRefreshToken.mockResolvedValue({
       userId: testUser.id,
+      tokenVersion: testUser.tokenVersion,
     });
     mocks.findUnique.mockResolvedValue(null);
 
@@ -435,9 +457,78 @@ describe('POST /auth/refresh', () => {
     expect(mocks.signAccessToken).not.toHaveBeenCalled();
   });
 
+  it('rejects refresh tokens with missing or invalid tokenVersion claims', async () => {
+    mocks.verifyRefreshToken.mockRejectedValue(new Error('Invalid tokenVersion claim'));
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=legacy-refresh-token');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.findUnique).not.toHaveBeenCalled();
+    expect(mocks.signAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects refresh tokens with a mismatched tokenVersion', async () => {
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+      tokenVersion: 0,
+    });
+    mocks.findUnique.mockResolvedValue({
+      ...testUser,
+      tokenVersion: 1,
+    });
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=stale-refresh-token');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.signAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('invalidates a previously issued refresh token after tokenVersion increments', async () => {
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+      tokenVersion: 0,
+    });
+    mocks.findUnique.mockResolvedValueOnce({
+      ...testUser,
+      tokenVersion: 0,
+    });
+    mocks.signAccessToken.mockResolvedValue('initial-access-token');
+
+    const beforeResetRes = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(beforeResetRes.status).toBe(200);
+    expect(beforeResetRes.body).toEqual({ accessToken: 'initial-access-token' });
+
+    mocks.findUnique.mockResolvedValueOnce({
+      ...testUser,
+      tokenVersion: 1,
+    });
+
+    const afterResetRes = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(afterResetRes.status).toBe(401);
+    expect(afterResetRes.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.signAccessToken).toHaveBeenCalledTimes(1);
+  });
+
   it('passes unexpected database errors to the error handler', async () => {
     mocks.verifyRefreshToken.mockResolvedValue({
       userId: testUser.id,
+      tokenVersion: testUser.tokenVersion,
     });
     mocks.findUnique.mockRejectedValue(new Error('Database unavailable'));
 
@@ -459,6 +550,7 @@ describe('POST /auth/refresh', () => {
 
     mocks.verifyRefreshToken.mockResolvedValue({
       userId: testUser.id,
+      tokenVersion: testUser.tokenVersion,
     });
     mocks.findUnique.mockResolvedValue(updatedUser);
     mocks.signAccessToken.mockResolvedValue('updated-access-token');
@@ -557,6 +649,7 @@ describe('GET /auth/me', () => {
     });
 
     expect(res.body.user.passwordHash).toBeUndefined();
+    expect(res.body.user.tokenVersion).toBeUndefined();
   });
 
   it('rejects requests without an access token', async () => {
@@ -595,6 +688,257 @@ describe('GET /auth/me', () => {
     mocks.findUnique.mockRejectedValue(new Error('Database unavailable'));
 
     const res = await request(app).get('/auth/me').set('Authorization', 'Bearer valid-token');
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'internal_error' });
+  });
+});
+
+describe('POST /auth/forgot-password', () => {
+  it('accepts a valid public request and normalizes the email', async () => {
+    const res = await request(app).post('/auth/forgot-password').send({
+      email: '  DOCTOR@CLIVORA.TEST  ',
+    });
+
+    expect(res.status).toBe(202);
+    expect(res.body).toEqual({
+      message: 'password_reset_requested',
+    });
+    expect(mockPasswordResetService.requestPasswordReset).toHaveBeenCalledWith(
+      'doctor@clivora.test',
+    );
+  });
+
+  it('returns the identical response for existing, unknown, and inactive account scenarios', async () => {
+    const existingRes = await request(app).post('/auth/forgot-password').send({
+      email: 'existing@clivora.test',
+    });
+    const unknownRes = await request(app).post('/auth/forgot-password').send({
+      email: 'unknown@clivora.test',
+    });
+    const inactiveRes = await request(app).post('/auth/forgot-password').send({
+      email: 'inactive@clivora.test',
+    });
+
+    expect(existingRes.status).toBe(202);
+    expect(unknownRes.status).toBe(202);
+    expect(inactiveRes.status).toBe(202);
+    expect(existingRes.body).toEqual({ message: 'password_reset_requested' });
+    expect(unknownRes.body).toEqual(existingRes.body);
+    expect(inactiveRes.body).toEqual(existingRes.body);
+  });
+
+  it('rejects invalid email addresses', async () => {
+    const res = await request(app).post('/auth/forgot-password').send({
+      email: 'not-an-email',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('validation_error');
+    expect(mockPasswordResetService.requestPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('rejects unexpected fields', async () => {
+    const res = await request(app).post('/auth/forgot-password').send({
+      email: 'doctor@clivora.test',
+      clinicId: testUser.clinicId,
+      role: UserRole.platform_admin,
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('validation_error');
+    expect(mockPasswordResetService.requestPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('allows five requests and blocks the sixth using CF-Connecting-IP', async () => {
+    for (let i = 0; i < 5; i++) {
+      const res = await request(app)
+        .post('/auth/forgot-password')
+        .set('CF-Connecting-IP', '49.34.238.37')
+        .set('X-Forwarded-For', `203.0.113.${i + 1}`)
+        .send({
+          email: 'doctor@clivora.test',
+        });
+
+      expect(res.status).toBe(202);
+    }
+
+    const blockedResponse = await request(app)
+      .post('/auth/forgot-password')
+      .set('CF-Connecting-IP', '49.34.238.37')
+      .set('X-Forwarded-For', '198.51.100.99')
+      .send({
+        email: 'doctor@clivora.test',
+      });
+
+    expect(blockedResponse.status).toBe(429);
+    expect(blockedResponse.body.error).toBe('too_many_requests');
+    expect(mockPasswordResetService.requestPasswordReset).toHaveBeenCalledTimes(5);
+  });
+
+  it('does not block /auth/login or /auth/me when the forgot-password limit is exhausted', async () => {
+    for (let i = 0; i < 5; i++) {
+      await request(app).post('/auth/forgot-password').send({
+        email: 'doctor@clivora.test',
+      });
+    }
+
+    mocks.findUnique.mockResolvedValue(null);
+    mocks.verifyPassword.mockResolvedValue(false);
+
+    const loginRes = await request(app).post('/auth/login').send({
+      email: 'unknown@clivora.test',
+      password: 'wrong-password',
+    });
+    expect(loginRes.status).toBe(401);
+
+    mocks.verifyAccessToken.mockResolvedValue({
+      userId: testUser.id,
+      role: testUser.role,
+      clinicId: testUser.clinicId,
+    });
+    mocks.findUnique.mockResolvedValue(testUser);
+
+    const meRes = await request(app).get('/auth/me').set('Authorization', 'Bearer valid-token');
+    expect(meRes.status).toBe(200);
+  });
+
+  it('returns a generic 500 for unexpected service errors', async () => {
+    mockPasswordResetService.requestPasswordReset.mockRejectedValue(
+      new Error('Database unavailable'),
+    );
+
+    const res = await request(app).post('/auth/forgot-password').send({
+      email: 'doctor@clivora.test',
+    });
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'internal_error' });
+  });
+
+  it('does not swallow token-cleanup failures and returns 500 instead of 202', async () => {
+    mockPasswordResetService.requestPasswordReset.mockRejectedValue(
+      new Error('Password reset token cleanup failed.'),
+    );
+
+    const res = await request(app).post('/auth/forgot-password').send({
+      email: 'doctor@clivora.test',
+    });
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'internal_error' });
+  });
+});
+
+describe('POST /auth/reset-password', () => {
+  const validToken = '0123456789abcdef'.repeat(4);
+  const validBody = {
+    token: validToken,
+    password: 'NewPassword123!',
+  };
+
+  it('resets the password for a valid public request', async () => {
+    const res = await request(app).post('/auth/reset-password').send(validBody);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      message: 'password_reset_complete',
+    });
+    expect(mockPasswordResetService.completePasswordReset).toHaveBeenCalledWith(validBody);
+  });
+
+  it('maps InvalidResetTokenError to a generic 400 response', async () => {
+    mockPasswordResetService.completePasswordReset.mockRejectedValue(new InvalidResetTokenError());
+
+    const res = await request(app).post('/auth/reset-password').send(validBody);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'invalid_or_expired_reset_token',
+    });
+  });
+
+  it('rejects malformed tokens without calling the service', async () => {
+    const malformedTokens = [
+      '',
+      'a'.repeat(63),
+      'a'.repeat(65),
+      'A'.repeat(64),
+      ` ${validToken}`,
+      `${validToken}\n`,
+    ];
+
+    for (const token of malformedTokens) {
+      const res = await request(app)
+        .post('/auth/reset-password')
+        .send({ ...validBody, token });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('validation_error');
+    }
+
+    expect(mockPasswordResetService.completePasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('rejects weak or oversized passwords without calling the service', async () => {
+    const shortRes = await request(app)
+      .post('/auth/reset-password')
+      .send({ ...validBody, password: 'a'.repeat(7) });
+    expect(shortRes.status).toBe(400);
+    expect(shortRes.body.error).toBe('validation_error');
+
+    const longRes = await request(app)
+      .post('/auth/reset-password')
+      .send({ ...validBody, password: 'a'.repeat(73) });
+    expect(longRes.status).toBe(400);
+    expect(longRes.body.error).toBe('validation_error');
+
+    expect(mockPasswordResetService.completePasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('rejects unexpected fields without calling the service', async () => {
+    const res = await request(app)
+      .post('/auth/reset-password')
+      .send({
+        ...validBody,
+        email: 'doctor@clivora.test',
+        clinicId: testUser.clinicId,
+        role: UserRole.clinic_admin,
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('validation_error');
+    expect(mockPasswordResetService.completePasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('allows ten requests and blocks the eleventh using CF-Connecting-IP', async () => {
+    for (let i = 0; i < 10; i++) {
+      const res = await request(app)
+        .post('/auth/reset-password')
+        .set('CF-Connecting-IP', '49.34.238.37')
+        .set('X-Forwarded-For', `203.0.113.${i + 1}`)
+        .send(validBody);
+
+      expect(res.status).toBe(200);
+    }
+
+    const blockedResponse = await request(app)
+      .post('/auth/reset-password')
+      .set('CF-Connecting-IP', '49.34.238.37')
+      .set('X-Forwarded-For', '198.51.100.99')
+      .send(validBody);
+
+    expect(blockedResponse.status).toBe(429);
+    expect(blockedResponse.body.error).toBe('too_many_requests');
+    expect(mockPasswordResetService.completePasswordReset).toHaveBeenCalledTimes(10);
+  });
+
+  it('returns a generic 500 for unexpected service errors', async () => {
+    mockPasswordResetService.completePasswordReset.mockRejectedValue(
+      new Error('Database unavailable'),
+    );
+
+    const res = await request(app).post('/auth/reset-password').send(validBody);
 
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'internal_error' });

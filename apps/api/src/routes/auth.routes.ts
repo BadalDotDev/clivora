@@ -1,4 +1,4 @@
-import { loginSchema } from '@clivora/shared';
+import { forgotPasswordSchema, loginSchema, resetPasswordSchema } from '@clivora/shared';
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import type { Config } from '../config';
@@ -6,7 +6,17 @@ import { prisma } from '../lib/prisma';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../services/jwt.service';
 import { verifyPassword } from '../services/password.service';
 import { authenticate, type AuthenticatedRequest } from '../middleware/authenticate';
-import { createLoginRateLimiter } from '../middleware/login-rate-limit';
+import {
+  createForgotPasswordRateLimiter,
+  createLoginRateLimiter,
+  createResetPasswordRateLimiter,
+} from '../middleware/login-rate-limit';
+import {
+  InvalidResetTokenError,
+  type createPasswordResetService,
+} from '../services/password-reset.service';
+
+type PasswordResetService = ReturnType<typeof createPasswordResetService>;
 
 const DUMMY_PASSWORD_HASH = '$2b$12$JACtLQc4QZa3pBPUokYQ1uHdEtMAcR5wLF/87W7yMTD6Cigf/mLbi';
 
@@ -27,9 +37,11 @@ function hasValidOrigin(req: Request, config: Config): boolean {
   return req.get('origin') === config.webOrigin;
 }
 
-export function createAuthRouter(config: Config) {
+export function createAuthRouter(config: Config, passwordResetService: PasswordResetService) {
   const router = Router();
   const loginRateLimiter = createLoginRateLimiter();
+  const forgotPasswordRateLimiter = createForgotPasswordRateLimiter();
+  const resetPasswordRateLimiter = createResetPasswordRateLimiter();
 
   router.post(
     '/login',
@@ -71,7 +83,13 @@ export function createAuthRouter(config: Config) {
           config.jwtSecret,
         );
 
-        const refreshToken = await signRefreshToken(user.id, config.jwtRefreshSecret);
+        const refreshToken = await signRefreshToken(
+          {
+            userId: user.id,
+            tokenVersion: user.tokenVersion,
+          },
+          config.jwtRefreshSecret,
+        );
 
         res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions(config));
 
@@ -127,10 +145,11 @@ export function createAuthRouter(config: Config) {
           role: true,
           clinicId: true,
           isActive: true,
+          tokenVersion: true,
         },
       });
 
-      if (!user || !user.isActive) {
+      if (!user || !user.isActive || user.tokenVersion !== tokenPayload.tokenVersion) {
         return res.status(401).json({
           error: 'unauthorized',
         });
@@ -209,6 +228,62 @@ export function createAuthRouter(config: Config) {
           },
         });
       } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.post(
+    '/forgot-password',
+    forgotPasswordRateLimiter,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const parsed = forgotPasswordSchema.safeParse(req.body);
+
+        if (!parsed.success) {
+          return res.status(400).json({
+            error: 'validation_error',
+            details: parsed.error.flatten().fieldErrors,
+          });
+        }
+
+        await passwordResetService.requestPasswordReset(parsed.data.email);
+
+        return res.status(202).json({
+          message: 'password_reset_requested',
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.post(
+    '/reset-password',
+    resetPasswordRateLimiter,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const parsed = resetPasswordSchema.safeParse(req.body);
+
+        if (!parsed.success) {
+          return res.status(400).json({
+            error: 'validation_error',
+            details: parsed.error.flatten().fieldErrors,
+          });
+        }
+
+        await passwordResetService.completePasswordReset(parsed.data);
+
+        return res.status(200).json({
+          message: 'password_reset_complete',
+        });
+      } catch (error) {
+        if (error instanceof InvalidResetTokenError) {
+          return res.status(400).json({
+            error: 'invalid_or_expired_reset_token',
+          });
+        }
+
         next(error);
       }
     },

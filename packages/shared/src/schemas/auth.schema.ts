@@ -28,6 +28,21 @@ export const passwordSchema = z
   );
 
 /**
+ * Password validation for setting a new password (e.g., reset or invite acceptance).
+ *
+ * Separate from passwordSchema so existing accounts with legacy passwords
+ * can still sign in via POST /auth/login.
+ */
+export const newPasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters.')
+  .max(128, 'Password must not exceed 128 characters.')
+  .refine(
+    (password) => new TextEncoder().encode(password).length <= 72,
+    'Password must not exceed 72 bytes.',
+  );
+
+/**
  * Request body for POST /auth/login.
  */
 export const loginSchema = z
