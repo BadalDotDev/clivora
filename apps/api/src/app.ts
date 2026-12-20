@@ -5,10 +5,12 @@ import helmet from 'helmet';
 import type { Config } from './config';
 import { createAuthRouter } from './routes/auth.routes';
 import cookieParser from 'cookie-parser';
+import { createInviteRouter } from './routes/invite.routes';
+import { createEmailService } from './services/email.service';
 
 export function createApp(config: Config): Express {
   const app = express();
-
+  const emailService = createEmailService(config);
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(
@@ -27,6 +29,7 @@ export function createApp(config: Config): Express {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use('/auth', createAuthRouter(config));
+  app.use('/invites', createInviteRouter(config, emailService));
   app.get('/health', (_req, res) => {
     const body: HealthResponse = healthResponseSchema.parse({
       status: 'ok',

@@ -1,0 +1,390 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import type { PrismaClient } from '../../generated/prisma/client';
+import { createInviteService } from './invite.service';
+
+const currentTime = new Date('2026-12-20T10:00:00.000Z');
+
+const mockFindUnique = vi.fn();
+const mockUpdateMany = vi.fn();
+const mockCreate = vi.fn();
+const mockSendEmail = vi.fn();
+
+const mockTransaction = vi.fn();
+
+const mockFindFirst = vi.fn();
+const mockUserCreate = vi.fn();
+const mockDoctorCreate = vi.fn();
+
+const mockPrisma = {
+  user: {
+    findUnique: mockFindUnique,
+    create: mockUserCreate,
+  },
+  doctor: {
+    create: mockDoctorCreate,
+  },
+  invite: {
+    findFirst: mockFindFirst,
+    updateMany: mockUpdateMany,
+  },
+  $transaction: mockTransaction,
+} as unknown as PrismaClient;
+
+const mockEmailService = {
+  sendEmail: mockSendEmail,
+};
+
+function createService() {
+  return createInviteService({
+    prisma: mockPrisma,
+    emailService: mockEmailService,
+    webOrigin: 'https://clivora.example.com',
+    now: () => currentTime,
+  });
+}
+
+describe('createInviteService', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    mockFindUnique.mockResolvedValue(null);
+    mockUpdateMany.mockResolvedValue({ count: 0 });
+    mockCreate.mockResolvedValue({
+      id: 'invite-123',
+    });
+    mockSendEmail.mockResolvedValue(undefined);
+
+    mockFindFirst.mockResolvedValue({
+      id: 'invite-123',
+      clinicId: 'clinic-123',
+      email: 'doctor@example.com',
+    });
+
+    mockUserCreate.mockResolvedValue({
+      id: 'user-123',
+    });
+
+    mockDoctorCreate.mockResolvedValue({
+      id: 'doctor-123',
+    });
+
+    mockTransaction.mockImplementation(async (callback) =>
+      callback({
+        invite: {
+          updateMany: mockUpdateMany,
+          create: mockCreate,
+        },
+        user: {
+          create: mockUserCreate,
+        },
+        doctor: {
+          create: mockDoctorCreate,
+        },
+      }),
+    );
+  });
+
+  it('creates an invitation and sends an email with its acceptance link', async () => {
+    const service = createService();
+
+    await service.createDoctorInvite('clinic-123', 'Doctor@Example.com');
+
+    expect(mockFindUnique).toHaveBeenCalledWith({
+      where: { email: 'doctor@example.com' },
+      select: { id: true },
+    });
+
+    expect(mockCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        clinicId: 'clinic-123',
+        email: 'doctor@example.com',
+        role: 'doctor',
+        expiresAt: new Date(currentTime.getTime() + 48 * 60 * 60 * 1000),
+        tokenHash: expect.any(String),
+      }),
+    });
+
+    expect(mockSendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'doctor@example.com',
+        subject: 'You are invited to join Clivora as a doctor',
+        text: expect.stringContaining('https://clivora.example.com/accept-invite?token='),
+      }),
+    );
+  });
+
+  it('stores only the token hash and never stores the raw invitation token', async () => {
+    const service = createService();
+
+    await service.createDoctorInvite('clinic-123', 'doctor@example.com');
+
+    const createArguments = mockCreate.mock.calls[0]?.[0];
+    const storedTokenHash = createArguments?.data.tokenHash;
+    const emailText = mockSendEmail.mock.calls[0]?.[0].text;
+    const rawToken = emailText.match(/token=([a-f0-9]{64})/)?.[1];
+
+    expect(rawToken).toBeDefined();
+    expect(storedTokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(storedTokenHash).not.toBe(rawToken);
+  });
+
+  it('rejects an invitation when the email already belongs to a user', async () => {
+    mockFindUnique.mockResolvedValue({ id: 'user-123' });
+
+    const service = createService();
+
+    await expect(service.createDoctorInvite('clinic-123', 'doctor@example.com')).rejects.toThrow(
+      'An account with this email already exists.',
+    );
+
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockSendEmail).not.toHaveBeenCalled();
+  });
+
+  it('replaces an existing pending invitation before creating a new one', async () => {
+    const service = createService();
+
+    await service.createDoctorInvite('clinic-123', 'doctor@example.com');
+
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: {
+        clinicId: 'clinic-123',
+        email: 'doctor@example.com',
+        role: 'doctor',
+        acceptedAt: null,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: currentTime,
+      },
+    });
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send an email when invitation creation fails', async () => {
+    mockTransaction.mockRejectedValue(new Error('Database unavailable'));
+
+    const service = createService();
+
+    await expect(service.createDoctorInvite('clinic-123', 'doctor@example.com')).rejects.toThrow(
+      'Database unavailable',
+    );
+
+    expect(mockSendEmail).not.toHaveBeenCalled();
+  });
+
+  it('invalidates the new invitation when email delivery fails', async () => {
+    mockSendEmail.mockRejectedValue(new Error('SMTP connection failed'));
+
+    const service = createService();
+
+    await expect(service.createDoctorInvite('clinic-123', 'doctor@example.com')).rejects.toThrow(
+      'SMTP connection failed',
+    );
+
+    expect(mockUpdateMany).toHaveBeenLastCalledWith({
+      where: {
+        id: 'invite-123',
+        acceptedAt: null,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: currentTime,
+      },
+    });
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves both errors when email delivery and invitation revocation fail', async () => {
+    const emailError = new Error('SMTP connection failed');
+    const revocationError = new Error('Database revocation failed');
+
+    mockSendEmail.mockRejectedValue(emailError);
+
+    // First call: replacing previous invitations succeeds.
+    // Second call: revoking the new invitation fails.
+    mockUpdateMany.mockResolvedValueOnce({ count: 0 }).mockRejectedValueOnce(revocationError);
+
+    const service = createService();
+
+    let thrownError: unknown;
+
+    try {
+      await service.createDoctorInvite('clinic-123', 'doctor@example.com');
+    } catch (error) {
+      thrownError = error;
+    }
+
+    expect(thrownError).toBeInstanceOf(AggregateError);
+    expect(thrownError).toMatchObject({
+      message: 'Invitation email delivery failed, and the invitation could not be revoked.',
+    });
+    expect((thrownError as AggregateError).errors).toEqual([emailError, revocationError]);
+  });
+
+  it('accepts a valid doctor invitation and creates the user and doctor', async () => {
+    const service = createService();
+    mockUpdateMany.mockResolvedValueOnce({ count: 1 });
+    const token = 'a'.repeat(64);
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    await service.acceptDoctorInvite({
+      token,
+      name: 'Dr. Example',
+      password: 'SecurePassword123!',
+      specialty: 'Cardiology',
+    });
+
+    expect(mockFindFirst).toHaveBeenCalledWith({
+      where: {
+        tokenHash,
+        role: 'doctor',
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: {
+          gt: currentTime,
+        },
+      },
+      select: {
+        id: true,
+        clinicId: true,
+        email: true,
+      },
+    });
+
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'invite-123',
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: {
+          gt: currentTime,
+        },
+      },
+      data: {
+        acceptedAt: currentTime,
+      },
+    });
+
+    expect(mockUserCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        clinicId: 'clinic-123',
+        role: 'doctor',
+        email: 'doctor@example.com',
+        name: 'Dr. Example',
+        passwordHash: expect.any(String),
+      }),
+      select: {
+        id: true,
+      },
+    });
+
+    expect(mockDoctorCreate).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-123',
+        clinicId: 'clinic-123',
+        specialty: 'Cardiology',
+      },
+    });
+
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an invalid or expired invitation', async () => {
+    mockFindFirst.mockResolvedValue(null);
+
+    const service = createService();
+
+    await expect(
+      service.acceptDoctorInvite({
+        token: 'a'.repeat(64),
+        name: 'Dr. Example',
+        password: 'SecurePassword123!',
+        specialty: 'Cardiology',
+      }),
+    ).rejects.toThrow('This invitation is invalid or has expired.');
+
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockUserCreate).not.toHaveBeenCalled();
+    expect(mockDoctorCreate).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invitation when another request has already accepted it', async () => {
+    mockUpdateMany.mockResolvedValueOnce({ count: 0 });
+
+    const service = createService();
+
+    await expect(
+      service.acceptDoctorInvite({
+        token: 'a'.repeat(64),
+        name: 'Dr. Example',
+        password: 'SecurePassword123!',
+        specialty: 'Cardiology',
+      }),
+    ).rejects.toThrow('This invitation is invalid or has expired.');
+
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
+    expect(mockUserCreate).not.toHaveBeenCalled();
+    expect(mockDoctorCreate).not.toHaveBeenCalled();
+  });
+
+  it('rolls back invitation acceptance when doctor creation fails', async () => {
+    mockUpdateMany.mockResolvedValueOnce({ count: 1 });
+    mockDoctorCreate.mockRejectedValue(new Error('Doctor creation failed'));
+
+    const service = createService();
+
+    await expect(
+      service.acceptDoctorInvite({
+        token: 'a'.repeat(64),
+        name: 'Dr. Example',
+        password: 'SecurePassword123!',
+        specialty: 'Cardiology',
+      }),
+    ).rejects.toThrow('Doctor creation failed');
+
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'invite-123',
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: {
+          gt: currentTime,
+        },
+      },
+      data: {
+        acceptedAt: currentTime,
+      },
+    });
+
+    expect(mockUserCreate).toHaveBeenCalledTimes(1);
+    expect(mockDoctorCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects invitation acceptance when the email is already registered', async () => {
+    mockUpdateMany.mockResolvedValueOnce({ count: 1 });
+
+    mockUserCreate.mockRejectedValue({
+      code: 'P2002',
+      meta: { target: ['email'] },
+    });
+
+    const service = createService();
+
+    await expect(
+      service.acceptDoctorInvite({
+        token: 'a'.repeat(64),
+        name: 'Dr. Example',
+        password: 'SecurePassword123!',
+        specialty: 'Cardiology',
+      }),
+    ).rejects.toThrow('An account with this email already exists.');
+
+    expect(mockUserCreate).toHaveBeenCalledTimes(1);
+    expect(mockDoctorCreate).not.toHaveBeenCalled();
+  });
+});
