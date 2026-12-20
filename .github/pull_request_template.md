@@ -34,9 +34,12 @@
 
 ## Documentation and configuration
 
-- [ ] Documentation is updated where necessary.
-- [ ] Environment variable changes are documented.
+- [ ] Documentation impact was assessed.
+- [ ] Relevant documentation was updated to reflect implemented behavior.
+- [ ] If no documentation update was needed, the reason is explained in this PR.
+- [ ] Environment variable and setup changes are documented where applicable.
 - [ ] Database migrations are included and reviewed where applicable.
+- [ ] AI agent instructions or skills were updated if reusable workflows or conventions changed.
 
 ## Risks and follow-ups
 
