@@ -5,6 +5,7 @@ import type { Config } from '../config';
 import type { AuthenticatedRequest } from '../middleware/authenticate';
 import { authenticate } from '../middleware/authenticate';
 import { authorizeRoles } from '../middleware/authorize-roles';
+import { createAcceptInviteRateLimiter } from '../middleware/login-rate-limit';
 import { prisma } from '../lib/prisma';
 import { createInviteService } from '../services/invite.service';
 import type { createEmailService } from '../services/email.service';
@@ -13,6 +14,7 @@ type EmailService = ReturnType<typeof createEmailService>;
 
 export function createInviteRouter(config: Config, emailService: EmailService) {
   const router = Router();
+  const acceptInviteRateLimiter = createAcceptInviteRateLimiter();
 
   const inviteService = createInviteService({
     prisma,
@@ -75,42 +77,46 @@ export function createInviteRouter(config: Config, emailService: EmailService) {
     },
   );
 
-  router.post('/accept', async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const parsed = acceptDoctorInviteSchema.safeParse(req.body);
+  router.post(
+    '/accept',
+    acceptInviteRateLimiter,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const parsed = acceptDoctorInviteSchema.safeParse(req.body);
 
-      if (!parsed.success) {
-        return res.status(400).json({
-          error: 'validation_error',
-          details: parsed.error.flatten().fieldErrors,
+        if (!parsed.success) {
+          return res.status(400).json({
+            error: 'validation_error',
+            details: parsed.error.flatten().fieldErrors,
+          });
+        }
+
+        await inviteService.acceptDoctorInvite(parsed.data);
+
+        return res.status(201).json({
+          message: 'invitation_accepted',
         });
+      } catch (error) {
+        if (!(error instanceof Error)) {
+          return next(error);
+        }
+
+        if (error.message === 'This invitation is invalid or has expired.') {
+          return res.status(400).json({
+            error: 'invalid_or_expired_invitation',
+          });
+        }
+
+        if (error.message === 'An account with this email already exists.') {
+          return res.status(409).json({
+            error: 'account_already_exists',
+          });
+        }
+
+        next(error);
       }
-
-      await inviteService.acceptDoctorInvite(parsed.data);
-
-      return res.status(201).json({
-        message: 'invitation_accepted',
-      });
-    } catch (error) {
-      if (!(error instanceof Error)) {
-        return next(error);
-      }
-
-      if (error.message === 'This invitation is invalid or has expired.') {
-        return res.status(400).json({
-          error: 'invalid_or_expired_invitation',
-        });
-      }
-
-      if (error.message === 'An account with this email already exists.') {
-        return res.status(409).json({
-          error: 'account_already_exists',
-        });
-      }
-
-      next(error);
-    }
-  });
+    },
+  );
 
   return router;
 }

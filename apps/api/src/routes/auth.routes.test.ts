@@ -149,6 +149,109 @@ describe('POST /auth/login', () => {
     );
   });
 
+  it('authenticates a platform_admin without a clinic ID', async () => {
+    const platformAdmin = {
+      ...testUser,
+      id: '770e8400-e29b-41d4-a716-446655440000',
+      email: 'platform@clivora.test',
+      role: UserRole.platform_admin,
+      clinicId: null,
+      tokenVersion: 2,
+    };
+
+    mocks.findUnique.mockResolvedValue(platformAdmin);
+    mocks.verifyPassword.mockResolvedValue(true);
+    mocks.signAccessToken.mockResolvedValue('platform-access-token');
+    mocks.signRefreshToken.mockResolvedValue('platform-refresh-token');
+
+    const res = await request(app).post('/auth/login').send({
+      email: 'platform@clivora.test',
+      password: 'correct-password',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers['set-cookie']).toEqual(
+      expect.arrayContaining([expect.stringContaining('clivora_refresh_token=')]),
+    );
+    expect(res.body).toEqual({
+      accessToken: 'platform-access-token',
+      user: {
+        id: platformAdmin.id,
+        email: platformAdmin.email,
+        role: UserRole.platform_admin,
+        clinicId: null,
+      },
+    });
+    expect(res.body.user.passwordHash).toBeUndefined();
+    expect(res.body.user.tokenVersion).toBeUndefined();
+    expect(mocks.signAccessToken).toHaveBeenCalledWith(
+      {
+        userId: platformAdmin.id,
+        role: UserRole.platform_admin,
+        clinicId: null,
+      },
+      TEST_JWT_SECRET,
+    );
+    expect(mocks.signRefreshToken).toHaveBeenCalledWith(
+      {
+        userId: platformAdmin.id,
+        tokenVersion: 2,
+      },
+      TEST_JWT_REFRESH_SECRET,
+    );
+  });
+
+  it('authenticates a doctor with their clinic ID', async () => {
+    const doctor = {
+      ...testUser,
+      id: '880e8400-e29b-41d4-a716-446655440000',
+      email: 'doctor@clivora.test',
+      role: UserRole.doctor,
+      tokenVersion: 1,
+    };
+
+    mocks.findUnique.mockResolvedValue(doctor);
+    mocks.verifyPassword.mockResolvedValue(true);
+    mocks.signAccessToken.mockResolvedValue('doctor-access-token');
+    mocks.signRefreshToken.mockResolvedValue('doctor-refresh-token');
+
+    const res = await request(app).post('/auth/login').send({
+      email: 'doctor@clivora.test',
+      password: 'correct-password',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers['set-cookie']).toEqual(
+      expect.arrayContaining([expect.stringContaining('clivora_refresh_token=')]),
+    );
+    expect(res.body).toEqual({
+      accessToken: 'doctor-access-token',
+      user: {
+        id: doctor.id,
+        email: doctor.email,
+        role: UserRole.doctor,
+        clinicId: doctor.clinicId,
+      },
+    });
+    expect(res.body.user.passwordHash).toBeUndefined();
+    expect(res.body.user.tokenVersion).toBeUndefined();
+    expect(mocks.signAccessToken).toHaveBeenCalledWith(
+      {
+        userId: doctor.id,
+        role: UserRole.doctor,
+        clinicId: doctor.clinicId,
+      },
+      TEST_JWT_SECRET,
+    );
+    expect(mocks.signRefreshToken).toHaveBeenCalledWith(
+      {
+        userId: doctor.id,
+        tokenVersion: 1,
+      },
+      TEST_JWT_REFRESH_SECRET,
+    );
+  });
+
   it('rejects invalid request data', async () => {
     const res = await request(app).post('/auth/login').send({
       email: 'not-an-email',
@@ -539,6 +642,67 @@ describe('POST /auth/refresh', () => {
 
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'internal_error' });
+  });
+
+  it('allows thirty valid-origin refresh requests and blocks the thirty-first using CF-Connecting-IP', async () => {
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+      tokenVersion: testUser.tokenVersion,
+    });
+    mocks.findUnique.mockResolvedValue(testUser);
+    mocks.signAccessToken.mockResolvedValue('new-access-token');
+
+    for (let i = 0; i < 30; i++) {
+      const res = await request(app)
+        .post('/auth/refresh')
+        .set('Origin', validOrigin)
+        .set('CF-Connecting-IP', '49.34.238.37')
+        .set('X-Forwarded-For', `203.0.113.${i + 1}`)
+        .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+      expect(res.status).toBe(200);
+    }
+
+    const blockedResponse = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('CF-Connecting-IP', '49.34.238.37')
+      .set('X-Forwarded-For', '198.51.100.99')
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(blockedResponse.status).toBe(429);
+    expect(blockedResponse.body.error).toBe('too_many_requests');
+    expect(mocks.verifyRefreshToken).toHaveBeenCalledTimes(30);
+  });
+
+  it('rejects invalid-origin requests before consuming refresh rate-limit quota', async () => {
+    mocks.verifyRefreshToken.mockResolvedValue({
+      userId: testUser.id,
+      tokenVersion: testUser.tokenVersion,
+    });
+    mocks.findUnique.mockResolvedValue(testUser);
+    mocks.signAccessToken.mockResolvedValue('new-access-token');
+
+    for (let i = 0; i < 35; i++) {
+      const res = await request(app)
+        .post('/auth/refresh')
+        .set('Origin', 'https://malicious.example')
+        .set('CF-Connecting-IP', '49.34.238.37')
+        .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ error: 'invalid_origin' });
+    }
+
+    const validRes = await request(app)
+      .post('/auth/refresh')
+      .set('Origin', validOrigin)
+      .set('CF-Connecting-IP', '49.34.238.37')
+      .set('Cookie', 'clivora_refresh_token=test-refresh-token');
+
+    expect(validRes.status).toBe(200);
+    expect(validRes.body).toEqual({ accessToken: 'new-access-token' });
+    expect(mocks.verifyRefreshToken).toHaveBeenCalledTimes(1);
   });
 
   it('uses the latest role and clinic ID from the database', async () => {

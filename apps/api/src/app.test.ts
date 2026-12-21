@@ -1,8 +1,9 @@
 import { healthResponseSchema } from '@clivora/shared';
 import request from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { createApp } from './app';
 import { loadConfig } from './config';
+import { prisma } from './lib/prisma';
 
 vi.mock('./lib/prisma', () => ({
   prisma: {
@@ -52,6 +53,59 @@ describe('unknown routes', () => {
 
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: 'not_found' });
+  });
+});
+
+describe('centralized error handler', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(prisma.user.findUnique).mockReset();
+  });
+
+  it('returns 400 invalid_json for malformed JSON without logging request body or secrets', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const secretPayload = '{"email":"secret@clivora.test","password":"super-secret-password"';
+
+    const res = await request(app)
+      .post('/auth/login')
+      .set('Content-Type', 'application/json')
+      .send(secretPayload);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'invalid_json' });
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 internal_error and logs only safe error metadata for unexpected errors', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const sensitiveMessage =
+      'DB connection failed for postgres://user:secret@host/db email=doctor@clivora.test token=abc123';
+    vi.mocked(prisma.user.findUnique).mockRejectedValueOnce(new Error(sensitiveMessage));
+
+    const res = await request(app).post('/auth/login').send({
+      email: 'doctor@clivora.test',
+      password: 'SuperSecretPassword123!',
+    });
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'internal_error' });
+
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+    expect(consoleErrorSpy).toHaveBeenCalledWith('[api] unhandled_error', {
+      errorName: 'Error',
+    });
+
+    const logged = JSON.stringify(consoleErrorSpy.mock.calls);
+    for (const sensitive of [
+      sensitiveMessage,
+      'secret',
+      'doctor@clivora.test',
+      'SuperSecretPassword123!',
+      'abc123',
+      'postgres://',
+    ]) {
+      expect(logged).not.toContain(sensitive);
+    }
   });
 });
 

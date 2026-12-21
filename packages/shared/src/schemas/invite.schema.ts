@@ -18,7 +18,10 @@ export const createDoctorInviteSchema = z
  */
 export const acceptDoctorInviteSchema = z
   .object({
-    token: z.string().trim().min(1, 'Invitation token is required.'),
+    token: z
+      .string()
+      .length(64, 'Invalid invitation token format.')
+      .regex(/^[a-f0-9]{64}$/, 'Invalid invitation token format.'),
     name: z.string().trim().min(1, 'Name is required.').max(100),
     password: newPasswordSchema,
     specialty: z.string().trim().min(1, 'Specialty is required.').max(100),

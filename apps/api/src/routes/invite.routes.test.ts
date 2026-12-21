@@ -308,6 +308,50 @@ describe('POST /invites/accept', () => {
     });
   });
 
+  it('rejects malformed invitation tokens without calling the service', async () => {
+    const malformedTokens = [
+      '',
+      'a'.repeat(63),
+      'a'.repeat(65),
+      'A'.repeat(64),
+      ` ${validBody.token}`,
+      `${validBody.token}\n`,
+    ];
+
+    for (const token of malformedTokens) {
+      const res = await request(app)
+        .post('/invites/accept')
+        .send({ ...validBody, token });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('validation_error');
+    }
+
+    expect(mocks.acceptDoctorInvite).not.toHaveBeenCalled();
+  });
+
+  it('allows ten acceptance requests and blocks the eleventh using CF-Connecting-IP', async () => {
+    for (let i = 0; i < 10; i++) {
+      const res = await request(app)
+        .post('/invites/accept')
+        .set('CF-Connecting-IP', '49.34.238.37')
+        .set('X-Forwarded-For', `203.0.113.${i + 1}`)
+        .send(validBody);
+
+      expect(res.status).toBe(201);
+    }
+
+    const blockedResponse = await request(app)
+      .post('/invites/accept')
+      .set('CF-Connecting-IP', '49.34.238.37')
+      .set('X-Forwarded-For', '198.51.100.99')
+      .send(validBody);
+
+    expect(blockedResponse.status).toBe(429);
+    expect(blockedResponse.body.error).toBe('too_many_requests');
+    expect(mocks.acceptDoctorInvite).toHaveBeenCalledTimes(10);
+  });
+
   it('does not expose unexpected service errors', async () => {
     mocks.acceptDoctorInvite.mockRejectedValue(new Error('Database connection failed'));
 
