@@ -133,6 +133,7 @@ export function createInviteService({
       }
 
       const passwordHash = await hashPassword(input.password);
+      const transactionTime = now();
 
       await prisma.$transaction(async (tx) => {
         const result = await tx.invite.updateMany({
@@ -141,11 +142,11 @@ export function createInviteService({
             acceptedAt: null,
             revokedAt: null,
             expiresAt: {
-              gt: currentTime,
+              gt: transactionTime,
             },
           },
           data: {
-            acceptedAt: currentTime,
+            acceptedAt: transactionTime,
           },
         });
 

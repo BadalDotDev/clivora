@@ -55,3 +55,31 @@ export function createResetPasswordRateLimiter() {
     },
   });
 }
+
+export function createRefreshTokenRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many token refresh attempts. Please try again later.',
+    },
+  });
+}
+
+export function createAcceptInviteRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many invitation acceptance attempts. Please try again later.',
+    },
+  });
+}

@@ -9,6 +9,7 @@ import { authenticate, type AuthenticatedRequest } from '../middleware/authentic
 import {
   createForgotPasswordRateLimiter,
   createLoginRateLimiter,
+  createRefreshTokenRateLimiter,
   createResetPasswordRateLimiter,
 } from '../middleware/login-rate-limit';
 import {
@@ -37,9 +38,23 @@ function hasValidOrigin(req: Request, config: Config): boolean {
   return req.get('origin') === config.webOrigin;
 }
 
+function requireValidOrigin(config: Config) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!hasValidOrigin(req, config)) {
+      res.status(403).json({
+        error: 'invalid_origin',
+      });
+      return;
+    }
+
+    next();
+  };
+}
+
 export function createAuthRouter(config: Config, passwordResetService: PasswordResetService) {
   const router = Router();
   const loginRateLimiter = createLoginRateLimiter();
+  const refreshTokenRateLimiter = createRefreshTokenRateLimiter();
   const forgotPasswordRateLimiter = createForgotPasswordRateLimiter();
   const resetPasswordRateLimiter = createResetPasswordRateLimiter();
 
@@ -108,69 +123,68 @@ export function createAuthRouter(config: Config, passwordResetService: PasswordR
     },
   );
 
-  router.post('/refresh', async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      // Cookie-authenticated endpoints must reject unknown origins.
-      if (!hasValidOrigin(req, config)) {
-        return res.status(403).json({
-          error: 'invalid_origin',
-        });
-      }
-
-      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
-
-      if (!refreshToken) {
-        return res.status(401).json({
-          error: 'unauthorized',
-        });
-      }
-
-      let tokenPayload;
-
+  // Validate Origin before rate limiting so invalid-origin requests cannot exhaust refresh quota.
+  router.post(
+    '/refresh',
+    requireValidOrigin(config),
+    refreshTokenRateLimiter,
+    async (req: Request, res: Response, next: NextFunction) => {
       try {
-        tokenPayload = await verifyRefreshToken(refreshToken, config.jwtRefreshSecret);
-      } catch {
-        return res.status(401).json({
-          error: 'unauthorized',
+        const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
+
+        if (!refreshToken) {
+          return res.status(401).json({
+            error: 'unauthorized',
+          });
+        }
+
+        let tokenPayload;
+
+        try {
+          tokenPayload = await verifyRefreshToken(refreshToken, config.jwtRefreshSecret);
+        } catch {
+          return res.status(401).json({
+            error: 'unauthorized',
+          });
+        }
+
+        // Use the database as the source of truth for the user's current role.
+        const user = await prisma.user.findUnique({
+          where: {
+            id: tokenPayload.userId,
+          },
+          select: {
+            id: true,
+            role: true,
+            clinicId: true,
+            isActive: true,
+            tokenVersion: true,
+          },
         });
-      }
 
-      // Use the database as the source of truth for the user's current role.
-      const user = await prisma.user.findUnique({
-        where: {
-          id: tokenPayload.userId,
-        },
-        select: {
-          id: true,
-          role: true,
-          clinicId: true,
-          isActive: true,
-          tokenVersion: true,
-        },
-      });
+        if (!user || !user.isActive || user.tokenVersion !== tokenPayload.tokenVersion) {
+          return res.status(401).json({
+            error: 'unauthorized',
+          });
+        }
 
-      if (!user || !user.isActive || user.tokenVersion !== tokenPayload.tokenVersion) {
-        return res.status(401).json({
-          error: 'unauthorized',
+        const accessToken = await signAccessToken(
+          {
+            userId: user.id,
+            role: user.role,
+            clinicId: user.clinicId,
+          },
+          config.jwtSecret,
+        );
+
+        return res.status(200).json({
+          accessToken,
         });
+      } catch (error) {
+        next(error);
       }
-
-      const accessToken = await signAccessToken(
-        {
-          userId: user.id,
-          role: user.role,
-          clinicId: user.clinicId,
-        },
-        config.jwtSecret,
-      );
-
-      return res.status(200).json({
-        accessToken,
-      });
-    } catch (error) {
-      next(error);
-    }
-  });
+    },
+  );
 
   router.post('/logout', (req: Request, res: Response) => {
     if (!hasValidOrigin(req, config)) {

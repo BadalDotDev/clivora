@@ -10,6 +10,10 @@ import { createInviteRouter } from './routes/invite.routes';
 import { createEmailService } from './services/email.service';
 import { createPasswordResetService } from './services/password-reset.service';
 
+function isMalformedJsonError(err: unknown): boolean {
+  return err instanceof SyntaxError && 'status' in err && err.status === 400 && 'body' in err;
+}
+
 export function createApp(config: Config): Express {
   const app = express();
   const emailService = createEmailService(config);
@@ -51,8 +55,20 @@ export function createApp(config: Config): Express {
     res.status(404).json({ error: 'not_found' });
   });
 
-  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
-    console.error(err);
+  const onError: ErrorRequestHandler = (err, _req, res, next) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+
+    if (isMalformedJsonError(err)) {
+      res.status(400).json({ error: 'invalid_json' });
+      return;
+    }
+
+    console.error('[api] unhandled_error', {
+      errorName: err instanceof Error ? err.name : 'UnknownError',
+    });
     res.status(500).json({ error: 'internal_error' });
   };
   app.use(onError);

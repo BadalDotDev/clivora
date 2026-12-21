@@ -313,6 +313,72 @@ describe('createInviteService', () => {
     expect(mockDoctorCreate).not.toHaveBeenCalled();
   });
 
+  it('does not accept the invitation if it expires during password hashing', async () => {
+    const expiresAt = new Date('2026-12-20T12:00:00.000Z');
+    const afterHashTime = new Date('2026-12-20T12:00:01.000Z');
+    let clock = currentTime;
+    let inviteAcceptedAt: Date | null = null;
+
+    const expiringPrisma = {
+      invite: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 'invite-123',
+          clinicId: 'clinic-123',
+          email: 'doctor@example.com',
+        }),
+      },
+      $transaction: async (callback: (tx: unknown) => Promise<void>) =>
+        callback({
+          invite: {
+            updateMany: async (args: {
+              where: { expiresAt?: { gt: Date } };
+              data: { acceptedAt?: Date };
+            }) => {
+              // Simulate bcrypt taking long enough for the invitation to expire before the tx check.
+              if (args.where.expiresAt && expiresAt <= args.where.expiresAt.gt) {
+                return { count: 0 };
+              }
+              if (args.data.acceptedAt) {
+                inviteAcceptedAt = args.data.acceptedAt;
+              }
+              return { count: 1 };
+            },
+          },
+          user: {
+            create: mockUserCreate,
+          },
+          doctor: {
+            create: mockDoctorCreate,
+          },
+        }),
+    } as unknown as PrismaClient;
+
+    const service = createInviteService({
+      prisma: expiringPrisma,
+      emailService: mockEmailService,
+      webOrigin: 'https://clivora.example.com',
+      now: () => {
+        const result = clock;
+        // Advance past expiresAt after the initial lookup so the post-hash call sees expiry.
+        clock = afterHashTime;
+        return result;
+      },
+    });
+
+    await expect(
+      service.acceptDoctorInvite({
+        token: 'a'.repeat(64),
+        name: 'Dr. Example',
+        password: 'SecurePassword123!',
+        specialty: 'Cardiology',
+      }),
+    ).rejects.toThrow('This invitation is invalid or has expired.');
+
+    expect(inviteAcceptedAt).toBeNull();
+    expect(mockUserCreate).not.toHaveBeenCalled();
+    expect(mockDoctorCreate).not.toHaveBeenCalled();
+  });
+
   it('rejects an invitation when another request has already accepted it', async () => {
     mockUpdateMany.mockResolvedValueOnce({ count: 0 });
 

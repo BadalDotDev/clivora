@@ -34,8 +34,9 @@ describe('createDoctorInviteSchema', () => {
 });
 
 describe('acceptDoctorInviteSchema', () => {
+  const validToken = '0123456789abcdef'.repeat(4);
   const validInput = {
-    token: 'a-valid-invitation-token',
+    token: validToken,
     name: 'Dr. Jane Smith',
     password: 'secure-password-123',
     specialty: 'Cardiology',
@@ -84,6 +85,25 @@ describe('acceptDoctorInviteSchema', () => {
         specialty: ' ',
       }).success,
     ).toBe(false);
+  });
+
+  it('rejects malformed invitation tokens and surrounding whitespace', () => {
+    const invalidTokens = [
+      '',
+      'a'.repeat(63),
+      'a'.repeat(65),
+      'A'.repeat(64),
+      `g${'a'.repeat(63)}`,
+      ` ${validToken}`,
+      `${validToken} `,
+      ` ${validToken} `,
+      `${validToken}\n`,
+      `${validToken}\r\n`,
+    ];
+
+    for (const token of invalidTokens) {
+      expect(acceptDoctorInviteSchema.safeParse({ ...validInput, token }).success).toBe(false);
+    }
   });
 
   it('rejects passwords shorter than 8 characters', () => {
