@@ -1,5 +1,7 @@
-import nodemailer, { type Transporter } from 'nodemailer';
 import type { Config } from '../config';
+
+const BREVO_EMAIL_API_URL = 'https://api.brevo.com/v3/smtp/email';
+const EMAIL_REQUEST_TIMEOUT_MS = 10_000;
 
 export type EmailMessage = {
   to: string;
@@ -8,30 +10,82 @@ export type EmailMessage = {
   html?: string;
 };
 
-type EmailTransport = Pick<Transporter, 'sendMail'>;
+type EmailFetch = typeof fetch;
 
-export function createEmailService(config: Config, injectedTransport?: EmailTransport) {
-  let transport: EmailTransport | undefined = injectedTransport;
+function createNamedError(name: string, message: string): Error {
+  const error = new Error(message);
+  error.name = name;
+  return error;
+}
 
-  if (!transport && config.nodeEnv === 'production') {
-    transport = nodemailer.createTransport({
-      host: 'smtp-relay.brevo.com',
-      port: 587,
-      secure: false,
-      auth: {
-        user: config.email.brevoSmtpUser,
-        pass: config.email.brevoSmtpKey,
-      },
-    });
-  }
+export function createEmailService(config: Config, injectedFetch?: EmailFetch) {
+  const fetchFn = injectedFetch ?? (config.nodeEnv === 'production' ? fetch : undefined);
 
   return {
     async sendEmail(message: EmailMessage): Promise<void> {
-      if (transport) {
-        await transport.sendMail({
-          from: config.email.from,
-          ...message,
-        });
+      if (fetchFn) {
+        const apiKey = config.email.brevoApiKey;
+        const from = config.email.from;
+
+        if (!apiKey || !from) {
+          throw new Error('Email transport is not configured.');
+        }
+
+        const payload: {
+          sender: { email: string };
+          to: Array<{ email: string }>;
+          subject: string;
+          textContent: string;
+          htmlContent?: string;
+        } = {
+          sender: { email: from },
+          to: [{ email: message.to }],
+          subject: message.subject,
+          textContent: message.text,
+        };
+
+        if (message.html !== undefined) {
+          payload.htmlContent = message.html;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => {
+          controller.abort();
+        }, EMAIL_REQUEST_TIMEOUT_MS);
+
+        let response: Response;
+
+        try {
+          response = await fetchFn(BREVO_EMAIL_API_URL, {
+            method: 'POST',
+            headers: {
+              accept: 'application/json',
+              'content-type': 'application/json',
+              'api-key': apiKey,
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+          });
+        } catch (error) {
+          if (error instanceof Error && error.name === 'AbortError') {
+            throw createNamedError('EmailTimeoutError', 'Brevo email API request timed out.');
+          }
+
+          throw createNamedError(
+            'EmailNetworkError',
+            'Brevo email API request failed due to a network error.',
+          );
+        } finally {
+          clearTimeout(timeoutId);
+        }
+
+        if (!response.ok) {
+          throw createNamedError(
+            'EmailHttpError',
+            `Brevo email API request failed with status ${response.status}.`,
+          );
+        }
+
         return;
       }
 

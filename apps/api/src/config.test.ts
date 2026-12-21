@@ -33,14 +33,12 @@ describe('loadConfig', () => {
   it('loads email configuration when provided', () => {
     const config = loadConfig({
       ...validEnv,
-      BREVO_SMTP_USER: 'smtp-user',
-      BREVO_SMTP_KEY: 'smtp-key',
+      BREVO_API_KEY: 'brevo-api-key',
       EMAIL_FROM: 'noreply@clivora.com',
     });
 
     expect(config.email).toEqual({
-      brevoSmtpUser: 'smtp-user',
-      brevoSmtpKey: 'smtp-key',
+      brevoApiKey: 'brevo-api-key',
       from: 'noreply@clivora.com',
     });
   });
@@ -49,8 +47,7 @@ describe('loadConfig', () => {
     const config = loadConfig(validEnv);
 
     expect(config.email).toEqual({
-      brevoSmtpUser: undefined,
-      brevoSmtpKey: undefined,
+      brevoApiKey: undefined,
       from: undefined,
     });
   });
@@ -60,6 +57,26 @@ describe('loadConfig', () => {
       loadConfig({
         ...validEnv,
         NODE_ENV: 'production',
+      }),
+    ).toThrow(/Invalid environment/);
+  });
+
+  it('rejects missing BREVO_API_KEY in production', () => {
+    expect(() =>
+      loadConfig({
+        ...validEnv,
+        NODE_ENV: 'production',
+        EMAIL_FROM: 'noreply@clivora.com',
+      }),
+    ).toThrow(/Invalid environment/);
+  });
+
+  it('rejects missing EMAIL_FROM in production', () => {
+    expect(() =>
+      loadConfig({
+        ...validEnv,
+        NODE_ENV: 'production',
+        BREVO_API_KEY: 'brevo-api-key',
       }),
     ).toThrow(/Invalid environment/);
   });
@@ -77,11 +94,13 @@ describe('loadConfig', () => {
     const config = loadConfig({
       ...validEnv,
       NODE_ENV: 'production',
-      BREVO_SMTP_USER: 'smtp-user',
-      BREVO_SMTP_KEY: 'smtp-key',
+      BREVO_API_KEY: 'brevo-api-key',
       EMAIL_FROM: 'noreply@clivora.com',
     });
 
-    expect(config.email.from).toBe('noreply@clivora.com');
+    expect(config.email).toEqual({
+      brevoApiKey: 'brevo-api-key',
+      from: 'noreply@clivora.com',
+    });
   });
 });
