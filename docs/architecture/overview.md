@@ -167,7 +167,7 @@ External integrations are accessed through focused server-side boundaries.
 
 Planned integrations include:
 
-- Brevo for transactional email.
+- Brevo HTTPS transactional email API (over port 443, used instead of SMTP because Render Free blocks outbound SMTP ports).
 - Razorpay in test mode for payment demonstrations.
 - Agora for video consultations.
 

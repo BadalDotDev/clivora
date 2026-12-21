@@ -14,8 +14,7 @@ const envSchema = z.object({
 
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters.'),
 
-  BREVO_SMTP_USER: z.string().trim().min(1).optional(),
-  BREVO_SMTP_KEY: z.string().trim().min(1).optional(),
+  BREVO_API_KEY: z.string().trim().min(1).optional(),
   EMAIL_FROM: z.string().trim().email().optional(),
 });
 
@@ -24,7 +23,7 @@ const validatedEnvSchema = envSchema.superRefine((values, ctx) => {
     return;
   }
 
-  const requiredFields = ['BREVO_SMTP_USER', 'BREVO_SMTP_KEY', 'EMAIL_FROM'] as const;
+  const requiredFields = ['BREVO_API_KEY', 'EMAIL_FROM'] as const;
 
   for (const field of requiredFields) {
     if (!values[field]) {
@@ -54,8 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     jwtSecret: values.JWT_SECRET,
     jwtRefreshSecret: values.JWT_REFRESH_SECRET,
     email: {
-      brevoSmtpUser: values.BREVO_SMTP_USER,
-      brevoSmtpKey: values.BREVO_SMTP_KEY,
+      brevoApiKey: values.BREVO_API_KEY,
       from: values.EMAIL_FROM,
     },
   };

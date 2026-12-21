@@ -119,7 +119,7 @@ Optionally create a free Sentry account now. We wire it into the code in a later
 Create these now so nothing blocks you later. Nothing needs configuring yet.
 
 - Neon (Postgres), then in its SQL editor run `CREATE EXTENSION btree_gist;`
-- Brevo (email)
+- Brevo (email) — Clivora uses Brevo's HTTPS transactional email API (`https://api.brevo.com/v3/smtp/email`) over port 443 because Render Free blocks outbound SMTP ports. Configure `BREVO_API_KEY` (a Brevo v3 API key, not an SMTP key) and `EMAIL_FROM` (a verified sender address in Brevo) in `apps/api/.env` and Render.
 - Razorpay (test mode)
 - Agora (video)
 
