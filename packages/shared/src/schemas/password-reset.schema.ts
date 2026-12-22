@@ -20,6 +20,15 @@ export const forgotPasswordSchema = z
   .strict();
 
 /**
+ * Response body for POST /auth/forgot-password.
+ */
+export const forgotPasswordResponseSchema = z
+  .object({
+    message: z.literal('password_reset_requested'),
+  })
+  .strict();
+
+/**
  * Request body for POST /auth/reset-password.
  */
 export const resetPasswordSchema = z
@@ -29,5 +38,16 @@ export const resetPasswordSchema = z
   })
   .strict();
 
+/**
+ * Response body for POST /auth/reset-password.
+ */
+export const resetPasswordResponseSchema = z
+  .object({
+    message: z.literal('password_reset_complete'),
+  })
+  .strict();
+
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ForgotPasswordResponse = z.infer<typeof forgotPasswordResponseSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ResetPasswordResponse = z.infer<typeof resetPasswordResponseSchema>;

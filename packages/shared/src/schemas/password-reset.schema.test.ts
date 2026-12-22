@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { forgotPasswordSchema, resetPasswordSchema } from './password-reset.schema';
+import {
+  forgotPasswordResponseSchema,
+  forgotPasswordSchema,
+  resetPasswordResponseSchema,
+  resetPasswordSchema,
+} from './password-reset.schema';
 
 const validToken = '0123456789abcdef'.repeat(4);
 
@@ -30,6 +35,24 @@ describe('forgotPasswordSchema', () => {
         email: 'doctor@clivora.test',
         clinicId: '660e8400-e29b-41d4-a716-446655440000',
         role: 'platform_admin',
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('forgotPasswordResponseSchema', () => {
+  it('accepts the expected password_reset_requested response', () => {
+    expect(
+      forgotPasswordResponseSchema.safeParse({ message: 'password_reset_requested' }).success,
+    ).toBe(true);
+  });
+
+  it('rejects unexpected messages and extra fields', () => {
+    expect(forgotPasswordResponseSchema.safeParse({ message: 'sent' }).success).toBe(false);
+    expect(
+      forgotPasswordResponseSchema.safeParse({
+        message: 'password_reset_requested',
+        extra: true,
       }).success,
     ).toBe(false);
   });
@@ -100,6 +123,24 @@ describe('resetPasswordSchema', () => {
         email: 'doctor@clivora.test',
         clinicId: '660e8400-e29b-41d4-a716-446655440000',
         role: 'clinic_admin',
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('resetPasswordResponseSchema', () => {
+  it('accepts the expected password_reset_complete response', () => {
+    expect(
+      resetPasswordResponseSchema.safeParse({ message: 'password_reset_complete' }).success,
+    ).toBe(true);
+  });
+
+  it('rejects unexpected messages and extra fields', () => {
+    expect(resetPasswordResponseSchema.safeParse({ message: 'ok' }).success).toBe(false);
+    expect(
+      resetPasswordResponseSchema.safeParse({
+        message: 'password_reset_complete',
+        extra: true,
       }).success,
     ).toBe(false);
   });
