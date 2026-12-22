@@ -163,6 +163,108 @@ describe('createInviteService', () => {
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
+  it('does not revoke or modify Clinic B pending invitation when Clinic A invites the same email', async () => {
+    type StoredInvite = {
+      id: string;
+      clinicId: string;
+      email: string;
+      role: string;
+      tokenHash: string;
+      expiresAt: Date;
+      acceptedAt: Date | null;
+      revokedAt: Date | null;
+    };
+
+    const clinicBInvite: StoredInvite = {
+      id: 'invite-clinic-b',
+      clinicId: 'clinic-b',
+      email: 'doctor@example.com',
+      role: 'doctor',
+      tokenHash: 'b'.repeat(64),
+      expiresAt: new Date(currentTime.getTime() + 48 * 60 * 60 * 1000),
+      acceptedAt: null,
+      revokedAt: null,
+    };
+
+    const storedInvites: StoredInvite[] = [clinicBInvite];
+
+    mockUpdateMany.mockImplementationOnce(async ({ where, data }) => {
+      let count = 0;
+
+      for (const invite of storedInvites) {
+        const matches =
+          (where.clinicId === undefined || invite.clinicId === where.clinicId) &&
+          invite.email === where.email &&
+          invite.role === where.role &&
+          invite.acceptedAt === where.acceptedAt &&
+          invite.revokedAt === where.revokedAt;
+
+        if (matches) {
+          invite.revokedAt = data.revokedAt;
+          count += 1;
+        }
+      }
+
+      return { count };
+    });
+
+    mockCreate.mockImplementationOnce(async ({ data }) => {
+      const created: StoredInvite = {
+        id: 'invite-clinic-a',
+        clinicId: data.clinicId,
+        email: data.email,
+        role: data.role,
+        tokenHash: data.tokenHash,
+        expiresAt: data.expiresAt,
+        acceptedAt: null,
+        revokedAt: null,
+      };
+
+      storedInvites.push(created);
+      return { id: created.id };
+    });
+
+    const service = createService();
+
+    await service.createDoctorInvite('clinic-a', 'doctor@example.com');
+
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: {
+        clinicId: 'clinic-a',
+        email: 'doctor@example.com',
+        role: 'doctor',
+        acceptedAt: null,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: currentTime,
+      },
+    });
+
+    expect(mockCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        clinicId: 'clinic-a',
+        email: 'doctor@example.com',
+        role: 'doctor',
+      }),
+    });
+
+    expect(storedInvites).toHaveLength(2);
+    expect(clinicBInvite.revokedAt).toBeNull();
+    expect(clinicBInvite.acceptedAt).toBeNull();
+    expect(clinicBInvite.clinicId).toBe('clinic-b');
+    expect(storedInvites[1]).toEqual(
+      expect.objectContaining({
+        id: 'invite-clinic-a',
+        clinicId: 'clinic-a',
+        email: 'doctor@example.com',
+        role: 'doctor',
+        acceptedAt: null,
+        revokedAt: null,
+      }),
+    );
+  });
+
   it('does not send an email when invitation creation fails', async () => {
     mockTransaction.mockRejectedValue(new Error('Database unavailable'));
 
