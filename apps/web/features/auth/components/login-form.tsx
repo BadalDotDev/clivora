@@ -1,6 +1,7 @@
 'use client';
 
 import { loginSchema } from '@clivora/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -292,9 +293,17 @@ export function LoginForm() {
         )}
       </form>
 
-      <p className="border-t border-border pt-5 text-xs leading-relaxed text-text-secondary">
-        Patients do not need an account to book appointments.
-      </p>
+      <div className="flex flex-col gap-4 border-t border-border pt-5">
+        <Link
+          href="/forgot-password"
+          className="self-start rounded-sm text-sm font-medium text-brand transition-colors hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+          Forgot password?
+        </Link>
+        <p className="text-xs leading-relaxed text-text-secondary">
+          Patients do not need an account to book appointments.
+        </p>
+      </div>
     </div>
   );
 }

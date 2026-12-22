@@ -161,7 +161,9 @@ describe('LoginForm', () => {
     expect(toggleButton.getAttribute('aria-pressed')).toBe('false');
     expect(submitButton.getAttribute('type')).toBe('submit');
     expect(screen.getByText(/Patients do not need an account/)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /forgot|reset|register|sign up/i })).toBeNull();
+    const forgotLink = screen.getByRole('link', { name: 'Forgot password?' });
+    expect(forgotLink.getAttribute('href')).toBe('/forgot-password');
+    expect(screen.queryByRole('link', { name: /reset|register|sign up/i })).toBeNull();
   });
 
   it('validates required fields and invalid emails with accessible error references', async () => {
