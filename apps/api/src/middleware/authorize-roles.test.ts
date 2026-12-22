@@ -1,6 +1,6 @@
 import express, { type ErrorRequestHandler } from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UserRole } from '../../generated/prisma/enums';
 import type { AuthenticatedRequest } from './authenticate';
 import { authorizeRoles } from './authorize-roles';
@@ -75,6 +75,26 @@ describe('authorizeRoles middleware', () => {
 
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ error: 'unauthorized' });
+  });
+
+  it('rejects a doctor from a platform_admin route without calling the handler', async () => {
+    const app = express();
+    const handler = vi.fn((_req, res: express.Response) => {
+      res.status(200).json({ message: 'Access granted' });
+    });
+
+    app.use((req, _res, next) => {
+      (req as AuthenticatedRequest).user = doctor;
+      next();
+    });
+
+    app.get('/protected', authorizeRoles(UserRole.platform_admin), handler);
+
+    const res = await request(app).get('/protected');
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'forbidden' });
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it('allows any of multiple permitted roles', async () => {
