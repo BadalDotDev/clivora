@@ -86,41 +86,44 @@ Tenant isolation is a security requirement, not an optional query convention.
 
 ## 4. Frontend architecture
 
-The frontend currently starts with a small Next.js App Router application. Its architecture will evolve as actual features are implemented.
-
-The intended direction is feature-oriented organization:
+The frontend is a Next.js App Router application organized by feature and responsibility:
 
 ```text
 apps/web/
   app/
     (auth)/
+      layout.tsx
+      login/page.tsx
     (platform)/
+      layout.tsx
+      platform/page.tsx
     (clinic)/
+      layout.tsx
+      clinic/page.tsx
     (doctor)/
+      layout.tsx
+      doctor/page.tsx
     layout.tsx
     globals.css
+    page.tsx
 
   components/
-    ui/
-    layout/
-    shared/
+    ui/          Button, Input, Alert primitives
+    layout/      WorkspaceShell (authenticated portal shell)
 
   features/
-    auth/
-    clinics/
-    doctors/
-    services/
-    appointments/
+    auth/        Session store, auth service, hooks, role routes, LoginForm, RoleGuard, SignOutButton
+    health/      API health service
 
   lib/
-    api/
-    config/
-    utils/
+    api/         Fetch wrapper with Bearer auth and single 401 refresh retry
+    config/      Validated public environment configuration
 
   providers/
+    auth-provider.tsx
 ```
 
-This is a target structure, not a requirement to create every directory immediately.
+Clinic management, booking, payment, and video feature modules have not been implemented yet.
 
 ### Frontend boundaries
 
@@ -155,11 +158,14 @@ Authentication and authorization are distinct responsibilities.
 - Authentication establishes the identity of a staff user.
 - Authorization determines which actions that identity may perform.
 - The API is authoritative for role and tenant permissions.
-- Frontend route protection improves user experience but does not replace API authorization.
 - Passwords must be hashed; password hashes must never appear in API responses.
-- Refresh tokens must not be exposed to frontend JavaScript.
+- Access tokens are stored strictly in browser module memory (`sessionStore`), never in `localStorage` or `sessionStorage`.
+- Refresh tokens are stored in HttpOnly cookies (`credentials: 'include'`) and are never exposed to frontend JavaScript.
+- `AuthProvider` restores sessions on startup using `POST /auth/refresh` followed by `GET /auth/me`, with single-flight refresh coordination, monotonic session versioning, and a single 401 retry on authenticated requests.
+- `RoleGuard` wraps `/platform`, `/clinic`, and `/doctor` as a **UX-only** control (handling loading, unauthenticated/logged-out/expired redirects to `/login`, retryable restoration errors, and wrong-role `Access restricted` views). Protected workspace content and chrome only render after authentication and role checks succeed.
+- Frontend guards do not replace API authorization or database tenant isolation.
 
-Do not assume frontend authentication providers, role layouts, or protected routes exist until implemented and verified.
+Note: Password-reset, forgot-password, and doctor invitation acceptance UI pages are not yet implemented in `apps/web`, and end-to-end manual browser QA against the live API is pending.
 
 ## 6. Integrations
 

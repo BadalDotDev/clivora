@@ -5,11 +5,11 @@ Patients book as guests. Doctors, clinic admins and a platform admin use role-ba
 
 > Portfolio project. It runs on fake data only and must not be used with real patient information.
 
-**Status:** Phase 1 — In Progress. The PostgreSQL/Prisma schema and migrations, staff
-authentication API (login, refresh, logout, `/auth/me`), doctor invitation workflow, and Brevo
-email service are implemented. Password reset and `tokenVersion` refresh-token invalidation are
-implemented in the codebase, pending the approved database migration and API deployment for hosted
-activation. The web authentication experience and booking features come next.
+**Status:** Phase 1 — In Progress.
+
+- **Implemented in codebase (API & shared):** PostgreSQL/Prisma schema and migrations, shared Zod auth/error contracts, staff authentication API (`POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`), doctor invitation workflow, and Brevo HTTPS email service. Password reset and `tokenVersion` refresh-token invalidation are implemented in the codebase, pending the approved database migration and API deployment for hosted activation.
+- **Implemented in codebase (Web):** Staff login (`/login`), in-memory access-token storage with HttpOnly refresh-cookie session restoration and single-flight refresh, and role-protected workspace shells (`/platform`, `/clinic`, `/doctor`) with UX-only `RoleGuard` and logout. Backend authorization and tenant isolation remain authoritative. Manual browser QA is still pending.
+- **Pending:** Forgot-password/reset-password and doctor invitation acceptance UI, clinic management modules, guest appointment booking, payments (test mode), and video consultations.
 
 ## Stack
 
