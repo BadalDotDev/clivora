@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import type { PrismaClient } from '../../generated/prisma/client';
+import { ClinicNotFoundError } from './clinic.service';
 import { createInviteService } from './invite.service';
 
 const currentTime = new Date('2026-12-20T10:00:00.000Z');
 
+const mockClinicFindUnique = vi.fn();
 const mockFindUnique = vi.fn();
 const mockUpdateMany = vi.fn();
 const mockCreate = vi.fn();
@@ -17,6 +19,9 @@ const mockUserCreate = vi.fn();
 const mockDoctorCreate = vi.fn();
 
 const mockPrisma = {
+  clinic: {
+    findUnique: mockClinicFindUnique,
+  },
   user: {
     findUnique: mockFindUnique,
     create: mockUserCreate,
@@ -48,6 +53,7 @@ describe('createInviteService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
+    mockClinicFindUnique.mockResolvedValue({ id: 'clinic-123' });
     mockFindUnique.mockResolvedValue(null);
     mockUpdateMany.mockResolvedValue({ count: 0 });
     mockCreate.mockResolvedValue({
@@ -109,7 +115,9 @@ describe('createInviteService', () => {
       expect.objectContaining({
         to: 'doctor@example.com',
         subject: 'You are invited to join Clivora as a doctor',
-        text: expect.stringContaining('https://clivora.example.com/accept-invite?token='),
+        text: expect.stringMatching(
+          /^Accept your invitation: https:\/\/clivora\.example\.com\/accept-invite\?token=[a-f0-9]{64}$/m,
+        ),
       }),
     );
   });
@@ -553,6 +561,286 @@ describe('createInviteService', () => {
     ).rejects.toThrow('An account with this email already exists.');
 
     expect(mockUserCreate).toHaveBeenCalledTimes(1);
+    expect(mockDoctorCreate).not.toHaveBeenCalled();
+  });
+
+  it('creates a clinic administrator invitation for an existing clinic and sends its email', async () => {
+    const service = createService();
+
+    await service.createClinicAdminInvite('clinic-123', 'Admin@Example.com');
+
+    expect(mockClinicFindUnique).toHaveBeenCalledWith({
+      where: { id: 'clinic-123' },
+      select: { id: true },
+    });
+    expect(mockFindUnique).toHaveBeenCalledWith({
+      where: { email: 'admin@example.com' },
+      select: { id: true },
+    });
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: {
+        clinicId: 'clinic-123',
+        email: 'admin@example.com',
+        role: 'clinic_admin',
+        acceptedAt: null,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: currentTime,
+      },
+    });
+    expect(mockCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        clinicId: 'clinic-123',
+        email: 'admin@example.com',
+        role: 'clinic_admin',
+        expiresAt: new Date(currentTime.getTime() + 48 * 60 * 60 * 1000),
+        tokenHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+      }),
+    });
+    expect(mockSendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'admin@example.com',
+        subject: 'You are invited to join Clivora as a clinic administrator',
+        text: expect.stringMatching(
+          /^Accept your invitation: https:\/\/clivora\.example\.com\/accept-invite\/clinic-admin\?token=[a-f0-9]{64}$/m,
+        ),
+      }),
+    );
+  });
+
+  it('rejects clinic administrator invitation when the target clinic does not exist', async () => {
+    mockClinicFindUnique.mockResolvedValue(null);
+    const service = createService();
+
+    await expect(
+      service.createClinicAdminInvite('missing-clinic', 'admin@example.com'),
+    ).rejects.toBeInstanceOf(ClinicNotFoundError);
+
+    expect(mockFindUnique).not.toHaveBeenCalled();
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockSendEmail).not.toHaveBeenCalled();
+  });
+
+  it('does not revoke Clinic B or doctor pending invites when creating a clinic_admin invite for Clinic A', async () => {
+    type StoredInvite = {
+      id: string;
+      clinicId: string;
+      email: string;
+      role: string;
+      tokenHash: string;
+      expiresAt: Date;
+      acceptedAt: Date | null;
+      revokedAt: Date | null;
+    };
+
+    const clinicBAdminInvite: StoredInvite = {
+      id: 'invite-clinic-b-admin',
+      clinicId: 'clinic-b',
+      email: 'admin@example.com',
+      role: 'clinic_admin',
+      tokenHash: 'b'.repeat(64),
+      expiresAt: new Date(currentTime.getTime() + 48 * 60 * 60 * 1000),
+      acceptedAt: null,
+      revokedAt: null,
+    };
+
+    const clinicADoctorInvite: StoredInvite = {
+      id: 'invite-clinic-a-doctor',
+      clinicId: 'clinic-a',
+      email: 'admin@example.com',
+      role: 'doctor',
+      tokenHash: 'c'.repeat(64),
+      expiresAt: new Date(currentTime.getTime() + 48 * 60 * 60 * 1000),
+      acceptedAt: null,
+      revokedAt: null,
+    };
+
+    const storedInvites: StoredInvite[] = [clinicBAdminInvite, clinicADoctorInvite];
+    mockClinicFindUnique.mockResolvedValue({ id: 'clinic-a' });
+
+    mockUpdateMany.mockImplementationOnce(async ({ where, data }) => {
+      let count = 0;
+
+      for (const invite of storedInvites) {
+        const matches =
+          (where.clinicId === undefined || invite.clinicId === where.clinicId) &&
+          (where.role === undefined || invite.role === where.role) &&
+          invite.email === where.email &&
+          invite.acceptedAt === where.acceptedAt &&
+          invite.revokedAt === where.revokedAt;
+
+        if (matches) {
+          invite.revokedAt = data.revokedAt;
+          count += 1;
+        }
+      }
+
+      return { count };
+    });
+
+    mockCreate.mockImplementationOnce(async ({ data }) => {
+      const created: StoredInvite = {
+        id: 'invite-clinic-a-admin',
+        clinicId: data.clinicId,
+        email: data.email,
+        role: data.role,
+        tokenHash: data.tokenHash,
+        expiresAt: data.expiresAt,
+        acceptedAt: null,
+        revokedAt: null,
+      };
+      storedInvites.push(created);
+      return { id: created.id };
+    });
+
+    const service = createService();
+
+    await service.createClinicAdminInvite('clinic-a', 'admin@example.com');
+
+    expect(clinicBAdminInvite.revokedAt).toBeNull();
+    expect(clinicADoctorInvite.revokedAt).toBeNull();
+    expect(storedInvites).toHaveLength(3);
+    expect(storedInvites[2]).toEqual(
+      expect.objectContaining({
+        id: 'invite-clinic-a-admin',
+        clinicId: 'clinic-a',
+        role: 'clinic_admin',
+        revokedAt: null,
+      }),
+    );
+  });
+
+  it('invalidates the new clinic administrator invitation when email delivery fails', async () => {
+    mockSendEmail.mockRejectedValue(new Error('Email delivery failed'));
+    const service = createService();
+
+    await expect(
+      service.createClinicAdminInvite('clinic-123', 'admin@example.com'),
+    ).rejects.toThrow('Email delivery failed');
+
+    expect(mockUpdateMany).toHaveBeenLastCalledWith({
+      where: {
+        id: 'invite-123',
+        acceptedAt: null,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: currentTime,
+      },
+    });
+  });
+
+  it('accepts a valid clinic_admin invitation and creates a user without a Doctor profile', async () => {
+    const service = createService();
+    mockUpdateMany.mockResolvedValueOnce({ count: 1 });
+    mockFindFirst.mockResolvedValueOnce({
+      id: 'invite-admin-123',
+      clinicId: 'clinic-123',
+      email: 'admin@example.com',
+    });
+    const token = 'd'.repeat(64);
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    await service.acceptClinicAdminInvite({
+      token,
+      name: 'Clinic Admin',
+      password: 'SecurePassword123!',
+    });
+
+    expect(mockFindFirst).toHaveBeenCalledWith({
+      where: {
+        tokenHash,
+        role: 'clinic_admin',
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: {
+          gt: currentTime,
+        },
+      },
+      select: {
+        id: true,
+        clinicId: true,
+        email: true,
+      },
+    });
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'invite-admin-123',
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: {
+          gt: currentTime,
+        },
+      },
+      data: {
+        acceptedAt: currentTime,
+      },
+    });
+    expect(mockUserCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        clinicId: 'clinic-123',
+        role: 'clinic_admin',
+        email: 'admin@example.com',
+        name: 'Clinic Admin',
+        passwordHash: expect.any(String),
+      }),
+      select: {
+        id: true,
+      },
+    });
+    expect(mockDoctorCreate).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid, expired, revoked, used, or wrong-role clinic_admin tokens', async () => {
+    mockFindFirst.mockResolvedValue(null);
+    const service = createService();
+    const token = 'e'.repeat(64);
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    await expect(
+      service.acceptClinicAdminInvite({
+        token,
+        name: 'Clinic Admin',
+        password: 'SecurePassword123!',
+      }),
+    ).rejects.toThrow('This invitation is invalid or has expired.');
+
+    expect(mockFindFirst).toHaveBeenCalledWith({
+      where: {
+        tokenHash,
+        role: 'clinic_admin',
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: {
+          gt: currentTime,
+        },
+      },
+      select: {
+        id: true,
+        clinicId: true,
+        email: true,
+      },
+    });
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockUserCreate).not.toHaveBeenCalled();
+    expect(mockDoctorCreate).not.toHaveBeenCalled();
+  });
+
+  it('rejects clinic_admin invitation when another request already accepted it', async () => {
+    mockUpdateMany.mockResolvedValueOnce({ count: 0 });
+    const service = createService();
+
+    await expect(
+      service.acceptClinicAdminInvite({
+        token: 'f'.repeat(64),
+        name: 'Clinic Admin',
+        password: 'SecurePassword123!',
+      }),
+    ).rejects.toThrow('This invitation is invalid or has expired.');
+
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
+    expect(mockUserCreate).not.toHaveBeenCalled();
     expect(mockDoctorCreate).not.toHaveBeenCalled();
   });
 });
