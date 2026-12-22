@@ -7,6 +7,8 @@ import { prisma } from './lib/prisma';
 import { createAuthRouter } from './routes/auth.routes';
 import cookieParser from 'cookie-parser';
 import { createInviteRouter } from './routes/invite.routes';
+import { createPlatformClinicRouter } from './routes/platform-clinic.routes';
+import { createClinicService } from './services/clinic.service';
 import { createEmailService } from './services/email.service';
 import { createPasswordResetService } from './services/password-reset.service';
 
@@ -17,6 +19,7 @@ function isMalformedJsonError(err: unknown): boolean {
 export function createApp(config: Config): Express {
   const app = express();
   const emailService = createEmailService(config);
+  const clinicService = createClinicService({ prisma });
   const passwordResetService = createPasswordResetService({
     prisma,
     emailService,
@@ -41,6 +44,7 @@ export function createApp(config: Config): Express {
   app.use(cookieParser());
   app.use('/auth', createAuthRouter(config, passwordResetService));
   app.use('/invites', createInviteRouter(config, emailService));
+  app.use('/platform/clinics', createPlatformClinicRouter(config, clinicService));
   app.get('/health', (_req, res) => {
     const body: HealthResponse = healthResponseSchema.parse({
       status: 'ok',
