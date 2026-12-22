@@ -8,7 +8,9 @@ const mocks = vi.hoisted(() => ({
   verifyAccessToken: vi.fn(),
   createInviteService: vi.fn(),
   createDoctorInvite: vi.fn(),
+  createClinicAdminInvite: vi.fn(),
   acceptDoctorInvite: vi.fn(),
+  acceptClinicAdminInvite: vi.fn(),
 }));
 
 vi.mock('../lib/prisma', () => ({
@@ -23,6 +25,7 @@ vi.mock('../services/invite.service', () => ({
   createInviteService: mocks.createInviteService,
 }));
 
+import { ClinicNotFoundError } from '../services/clinic.service';
 import { createInviteRouter } from './invite.routes';
 
 const config = loadConfig({
@@ -67,11 +70,15 @@ beforeEach(() => {
   vi.clearAllMocks();
 
   mocks.createDoctorInvite.mockResolvedValue(undefined);
+  mocks.createClinicAdminInvite.mockResolvedValue(undefined);
   mocks.acceptDoctorInvite.mockResolvedValue(undefined);
+  mocks.acceptClinicAdminInvite.mockResolvedValue(undefined);
 
   mocks.createInviteService.mockReturnValue({
     createDoctorInvite: mocks.createDoctorInvite,
+    createClinicAdminInvite: mocks.createClinicAdminInvite,
     acceptDoctorInvite: mocks.acceptDoctorInvite,
+    acceptClinicAdminInvite: mocks.acceptClinicAdminInvite,
   });
 
   app = createTestApp();
@@ -361,5 +368,270 @@ describe('POST /invites/accept', () => {
     expect(res.body).toEqual({
       error: 'internal_error',
     });
+  });
+});
+
+describe('POST /invites/clinic-admins', () => {
+  const validBody = {
+    clinicId: otherClinicId,
+    email: 'admin@example.com',
+  };
+
+  it('rejects requests without an access token', async () => {
+    const res = await request(app).post('/invites/clinic-admins').send(validBody);
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'unauthorized' });
+    expect(mocks.createClinicAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it('rejects clinic administrators from inviting another clinic administrator', async () => {
+    authenticateAs(UserRole.clinic_admin, clinicId);
+
+    const res = await request(app)
+      .post('/invites/clinic-admins')
+      .set('Authorization', 'Bearer valid-token')
+      .send(validBody);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'forbidden' });
+    expect(mocks.createClinicAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it('rejects doctors from inviting clinic administrators', async () => {
+    authenticateAs(UserRole.doctor, clinicId);
+
+    const res = await request(app)
+      .post('/invites/clinic-admins')
+      .set('Authorization', 'Bearer valid-token')
+      .send(validBody);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'forbidden' });
+    expect(mocks.createClinicAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it('allows platform_admin to invite a clinic administrator to the selected clinic', async () => {
+    authenticateAs(UserRole.platform_admin, null);
+
+    const res = await request(app)
+      .post('/invites/clinic-admins')
+      .set('Authorization', 'Bearer valid-token')
+      .send({
+        clinicId: otherClinicId,
+        email: '  Admin@Example.com  ',
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ message: 'invitation_sent' });
+    expect(mocks.createClinicAdminInvite).toHaveBeenCalledWith(otherClinicId, 'admin@example.com');
+  });
+
+  it('rejects invalid clinic IDs and emails', async () => {
+    authenticateAs(UserRole.platform_admin, null);
+
+    const invalidBodies = [
+      { clinicId: 'not-a-uuid', email: 'admin@example.com' },
+      { clinicId: otherClinicId, email: 'not-an-email' },
+    ];
+
+    for (const body of invalidBodies) {
+      const res = await request(app)
+        .post('/invites/clinic-admins')
+        .set('Authorization', 'Bearer valid-token')
+        .send(body);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('validation_error');
+    }
+
+    expect(mocks.createClinicAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unexpected role field even when clinicId and email are valid', async () => {
+    authenticateAs(UserRole.platform_admin, null);
+
+    const res = await request(app)
+      .post('/invites/clinic-admins')
+      .set('Authorization', 'Bearer valid-token')
+      .send({
+        ...validBody,
+        role: 'platform_admin',
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('validation_error');
+    expect(mocks.createClinicAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when the selected clinic does not exist', async () => {
+    authenticateAs(UserRole.platform_admin, null);
+    mocks.createClinicAdminInvite.mockRejectedValue(new ClinicNotFoundError());
+
+    const res = await request(app)
+      .post('/invites/clinic-admins')
+      .set('Authorization', 'Bearer valid-token')
+      .send(validBody);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'clinic_not_found' });
+  });
+
+  it('returns 409 when the email already belongs to an account', async () => {
+    authenticateAs(UserRole.platform_admin, null);
+    mocks.createClinicAdminInvite.mockRejectedValue(
+      new Error('An account with this email already exists.'),
+    );
+
+    const res = await request(app)
+      .post('/invites/clinic-admins')
+      .set('Authorization', 'Bearer valid-token')
+      .send(validBody);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'account_already_exists' });
+  });
+
+  it('returns 409 when an active invitation already exists', async () => {
+    authenticateAs(UserRole.platform_admin, null);
+    mocks.createClinicAdminInvite.mockRejectedValue({ code: 'P2002' });
+
+    const res = await request(app)
+      .post('/invites/clinic-admins')
+      .set('Authorization', 'Bearer valid-token')
+      .send(validBody);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'invitation_already_exists' });
+  });
+
+  it('does not expose unexpected service errors', async () => {
+    authenticateAs(UserRole.platform_admin, null);
+    mocks.createClinicAdminInvite.mockRejectedValue(new Error('Database connection failed'));
+
+    const res = await request(app)
+      .post('/invites/clinic-admins')
+      .set('Authorization', 'Bearer valid-token')
+      .send(validBody);
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'internal_error' });
+  });
+});
+
+describe('POST /invites/clinic-admins/accept', () => {
+  const validBody = {
+    token: 'b'.repeat(64),
+    name: 'Clinic Admin',
+    password: 'SecurePassword123!',
+  };
+
+  it('accepts a valid clinic_admin invitation without authentication', async () => {
+    const res = await request(app).post('/invites/clinic-admins/accept').send(validBody);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ message: 'invitation_accepted' });
+    expect(mocks.acceptClinicAdminInvite).toHaveBeenCalledWith(validBody);
+    expect(mocks.verifyAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects doctor-specific and role/clinic override fields', async () => {
+    const invalidBodies = [
+      { ...validBody, specialty: 'Cardiology' },
+      { ...validBody, clinicId: otherClinicId },
+      { ...validBody, role: 'platform_admin' },
+    ];
+
+    for (const body of invalidBodies) {
+      const res = await request(app).post('/invites/clinic-admins/accept').send(body);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('validation_error');
+    }
+
+    expect(mocks.acceptClinicAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed tokens without calling the service', async () => {
+    const malformedTokens = ['', 'b'.repeat(63), 'B'.repeat(64), ` ${validBody.token}`];
+
+    for (const token of malformedTokens) {
+      const res = await request(app)
+        .post('/invites/clinic-admins/accept')
+        .send({ ...validBody, token });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('validation_error');
+    }
+
+    expect(mocks.acceptClinicAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 for invalid, expired, revoked, used, or wrong-role invitations', async () => {
+    mocks.acceptClinicAdminInvite.mockRejectedValue(
+      new Error('This invitation is invalid or has expired.'),
+    );
+
+    const res = await request(app).post('/invites/clinic-admins/accept').send(validBody);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'invalid_or_expired_invitation' });
+  });
+
+  it('returns 409 when the email already belongs to an account', async () => {
+    mocks.acceptClinicAdminInvite.mockRejectedValue(
+      new Error('An account with this email already exists.'),
+    );
+
+    const res = await request(app).post('/invites/clinic-admins/accept').send(validBody);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'account_already_exists' });
+  });
+
+  it('shares the acceptance rate limit across doctor and clinic-admin accept endpoints', async () => {
+    const doctorAcceptBody = {
+      token: 'a'.repeat(64),
+      name: 'Dr. Example',
+      password: 'SecurePassword123!',
+      specialty: 'Cardiology',
+    };
+
+    for (let i = 0; i < 5; i++) {
+      const res = await request(app)
+        .post('/invites/accept')
+        .set('CF-Connecting-IP', '49.34.238.99')
+        .send(doctorAcceptBody);
+
+      expect(res.status).toBe(201);
+    }
+
+    for (let i = 0; i < 5; i++) {
+      const res = await request(app)
+        .post('/invites/clinic-admins/accept')
+        .set('CF-Connecting-IP', '49.34.238.99')
+        .send(validBody);
+
+      expect(res.status).toBe(201);
+    }
+
+    const blockedResponse = await request(app)
+      .post('/invites/clinic-admins/accept')
+      .set('CF-Connecting-IP', '49.34.238.99')
+      .send(validBody);
+
+    expect(blockedResponse.status).toBe(429);
+    expect(blockedResponse.body.error).toBe('too_many_requests');
+    expect(mocks.acceptDoctorInvite).toHaveBeenCalledTimes(5);
+    expect(mocks.acceptClinicAdminInvite).toHaveBeenCalledTimes(5);
+  });
+
+  it('does not expose unexpected service errors', async () => {
+    mocks.acceptClinicAdminInvite.mockRejectedValue(new Error('Database connection failed'));
+
+    const res = await request(app).post('/invites/clinic-admins/accept').send(validBody);
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'internal_error' });
   });
 });
