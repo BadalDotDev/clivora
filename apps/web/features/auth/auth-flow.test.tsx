@@ -9,7 +9,7 @@ import type {
   RefreshResponse,
 } from '@clivora/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { WorkspaceShell } from '@/components/layout/workspace-shell/workspace-shell';
 import { LoginForm } from '@/features/auth/components/login-form';
 import { RoleGuard } from '@/features/auth/components/role-guard';
 import { createSessionStore } from '@/features/auth/lib/session-store';

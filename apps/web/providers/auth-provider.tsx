@@ -70,16 +70,29 @@ type AuthProviderProps = {
   children: ReactNode;
   store?: SessionStore;
   service?: AuthService;
+  /**
+   * Optional callback invoked synchronously when the authenticated session is
+   * cleared, replaced, expired, or changes user/role/clinic identity.
+   * Keeps AuthProvider independent of any server-state cache library.
+   */
+  onSessionReset?: () => void;
 };
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
+function isSameSessionIdentity(previous: AuthUser, next: AuthUser): boolean {
+  return (
+    previous.id === next.id && previous.role === next.role && previous.clinicId === next.clinicId
+  );
+}
+
 export function AuthProvider({
   children,
   store = defaultSessionStore,
   service = defaultAuthService,
+  onSessionReset,
 }: AuthProviderProps) {
   const [authState, setAuthState] = useState<AuthState>({
     status: 'loading',
@@ -88,6 +101,10 @@ export function AuthProvider({
   });
 
   const statusRef = useRef<AuthState['status']>('loading');
+  const lastUserRef = useRef<AuthUser | null>(null);
+  const onSessionResetRef = useRef(onSessionReset);
+  onSessionResetRef.current = onSessionReset;
+
   const isMountedRef = useRef(true);
   const restoreRunIdRef = useRef(0);
   const loginAttemptIdRef = useRef(0);
@@ -95,6 +112,10 @@ export function AuthProvider({
   const commitAuthState = useCallback((nextState: AuthState) => {
     statusRef.current = nextState.status;
     setAuthState(nextState);
+  }, []);
+
+  const resetSessionCache = useCallback(() => {
+    onSessionResetRef.current?.();
   }, []);
 
   const restoreSession = useCallback(async () => {
@@ -120,6 +141,8 @@ export function AuthProvider({
           return;
         }
 
+        lastUserRef.current = null;
+        resetSessionCache();
         commitAuthState({
           status: 'unauthenticated',
           user: null,
@@ -134,6 +157,11 @@ export function AuthProvider({
         return;
       }
 
+      if (lastUserRef.current !== null && !isSameSessionIdentity(lastUserRef.current, user)) {
+        resetSessionCache();
+      }
+      lastUserRef.current = user;
+
       commitAuthState({
         status: 'authenticated',
         user,
@@ -145,7 +173,9 @@ export function AuthProvider({
       }
 
       if (error instanceof ApiError && error.status === 401) {
+        lastUserRef.current = null;
         store.clearSession();
+        resetSessionCache();
         commitAuthState({
           status: 'unauthenticated',
           user: null,
@@ -161,7 +191,7 @@ export function AuthProvider({
         error: getAuthErrorMessage(error),
       });
     }
-  }, [commitAuthState, service, store]);
+  }, [commitAuthState, resetSessionCache, service, store]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -190,6 +220,8 @@ export function AuthProvider({
 
       // Only supersede startup restoration once this login actually wins.
       restoreRunIdRef.current += 1;
+      resetSessionCache();
+      lastUserRef.current = response.user;
       store.setSession(response.accessToken);
       commitAuthState({
         status: 'authenticated',
@@ -199,14 +231,16 @@ export function AuthProvider({
 
       return response.user;
     },
-    [commitAuthState, service, store],
+    [commitAuthState, resetSessionCache, service, store],
   );
 
   const logout = useCallback(async (): Promise<void> => {
     // Invalidate local session and any in-flight auth operations before awaiting the API.
     restoreRunIdRef.current += 1;
     loginAttemptIdRef.current += 1;
+    lastUserRef.current = null;
     store.clearSession();
+    resetSessionCache();
 
     if (isMountedRef.current) {
       commitAuthState({
@@ -221,17 +255,19 @@ export function AuthProvider({
     } catch {
       // Local session is already cleared; ignore logout transport failures.
     }
-  }, [commitAuthState, service, store]);
+  }, [commitAuthState, resetSessionCache, service, store]);
 
   const handleUnauthorized = useCallback(() => {
     restoreRunIdRef.current += 1;
     loginAttemptIdRef.current += 1;
+    lastUserRef.current = null;
 
     // Avoid double-clearing when refreshAccessToken already invalidated the session on 401.
     // A 401 from the retried authenticated request still has a non-null token and clears here.
     if (store.getAccessToken() !== null) {
       store.clearSession();
     }
+    resetSessionCache();
 
     if (isMountedRef.current) {
       commitAuthState({
@@ -240,7 +276,7 @@ export function AuthProvider({
         error: null,
       });
     }
-  }, [commitAuthState, store]);
+  }, [commitAuthState, resetSessionCache, store]);
 
   const authenticatedRequest = useCallback(
     async <T,>(path: string, options: Omit<ApiRequestOptions, 'auth'> = {}): Promise<T> => {
