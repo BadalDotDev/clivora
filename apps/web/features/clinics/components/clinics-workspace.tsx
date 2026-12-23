@@ -1,54 +1,27 @@
 'use client';
 
 import type { ClinicResponse, CreateClinicInput, UpdateClinicInput } from '@clivora/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/features/auth/hooks/use-auth';
-import { ClinicForm } from '@/features/clinics/components/clinic-form';
+import { ClinicForm } from '@/features/clinics/components/clinic-form/clinic-form';
 import { ClinicList } from '@/features/clinics/components/clinic-list';
 import {
-  createClinic,
-  getClinicErrorMessage,
-  listClinics,
-  updateClinic,
-} from '@/features/clinics/services/clinics.service';
-
-type ListStatus = 'loading' | 'loaded' | 'error';
+  useCreateClinicMutation,
+  useUpdateClinicMutation,
+} from '@/features/clinics/hooks/use-clinic-mutations';
+import { useClinicsQuery } from '@/features/clinics/hooks/use-clinics-query';
+import { getClinicErrorMessage } from '@/features/clinics/services/clinics.service';
 
 type PanelMode = { type: 'closed' } | { type: 'create' } | { type: 'edit'; clinic: ClinicResponse };
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError';
-}
-
-function mergeClinicIntoList(existing: ClinicResponse[], saved: ClinicResponse): ClinicResponse[] {
-  const index = existing.findIndex((clinic) => clinic.id === saved.id);
-
-  if (index === -1) {
-    return [saved, ...existing];
-  }
-
-  return existing.map((clinic) => (clinic.id === saved.id ? saved : clinic));
-}
-
 export function ClinicsWorkspace() {
-  const { authenticatedRequest } = useAuth();
-
-  const [clinics, setClinics] = useState<ClinicResponse[]>([]);
-  const [listStatus, setListStatus] = useState<ListStatus>('loading');
-  const [listError, setListError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const clinicsQuery = useClinicsQuery();
+  const createClinicMutation = useCreateClinicMutation();
+  const updateClinicMutation = useUpdateClinicMutation();
 
   const [panelMode, setPanelMode] = useState<PanelMode>({ type: 'closed' });
-  const [isMutating, setIsMutating] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [refreshWarning, setRefreshWarning] = useState<string | null>(null);
-
-  const isMountedRef = useRef(true);
-  const listRequestIdRef = useRef(0);
-  const listAbortRef = useRef<AbortController | null>(null);
-  const mutatingRef = useRef(false);
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const activePanelKey =
@@ -58,111 +31,46 @@ export function ClinicsWorkspace() {
         ? 'create'
         : `edit:${panelMode.clinic.id}`;
 
-  const loadClinics = useCallback(
-    async (options?: { preserveList?: boolean; fallbackClinic?: ClinicResponse }) => {
-      listAbortRef.current?.abort();
-
-      const controller = new AbortController();
-      listAbortRef.current = controller;
-      const requestId = (listRequestIdRef.current += 1);
-      const preserveList = options?.preserveList === true;
-
-      if (preserveList) {
-        setIsRefreshing(true);
-      } else {
-        setListStatus('loading');
-        setListError(null);
-      }
-
-      try {
-        const response = await listClinics(authenticatedRequest, controller.signal);
-
-        if (
-          !isMountedRef.current ||
-          listRequestIdRef.current !== requestId ||
-          controller.signal.aborted
-        ) {
-          return;
-        }
-
-        setClinics(response.clinics);
-        setListStatus('loaded');
-        setListError(null);
-        setRefreshWarning(null);
-      } catch (error) {
-        if (
-          isAbortError(error) ||
-          !isMountedRef.current ||
-          listRequestIdRef.current !== requestId ||
-          controller.signal.aborted
-        ) {
-          return;
-        }
-
-        const message = getClinicErrorMessage(error);
-
-        if (preserveList) {
-          if (options?.fallbackClinic) {
-            const saved = options.fallbackClinic;
-            setClinics((prev) => mergeClinicIntoList(prev, saved));
-            setListStatus('loaded');
-          }
-          setRefreshWarning(
-            `Changes were saved, but the clinic list could not be refreshed. ${message}`,
-          );
-          return;
-        }
-
-        setListError(message);
-        setListStatus('error');
-      } finally {
-        if (isMountedRef.current && listRequestIdRef.current === requestId) {
-          setIsRefreshing(false);
-        }
-      }
-    },
-    [authenticatedRequest],
-  );
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    void loadClinics();
-
-    return () => {
-      isMountedRef.current = false;
-      listRequestIdRef.current += 1;
-      listAbortRef.current?.abort();
-    };
-  }, [loadClinics]);
-
   useEffect(() => {
     if (activePanelKey !== null) {
       panelHeadingRef.current?.focus();
     }
   }, [activePanelKey]);
 
+  const clinics = clinicsQuery.data?.clinics ?? [];
+  const hasLoadedData = clinicsQuery.data !== undefined;
+  const isInitialLoading = clinicsQuery.isLoading;
+  const isInitialError = clinicsQuery.isError && !hasLoadedData;
+  const isRefreshing = clinicsQuery.isFetching && hasLoadedData;
+  const isMutating = createClinicMutation.isPending || updateClinicMutation.isPending;
+  const disableActions = isMutating || isRefreshing;
+  const editingClinicId = panelMode.type === 'edit' ? panelMode.clinic.id : null;
+
+  const refreshWarning =
+    clinicsQuery.isRefetchError && hasLoadedData
+      ? `The clinic list could not be refreshed. ${getClinicErrorMessage(clinicsQuery.error)}`
+      : null;
+
   function handleOpenCreate() {
-    if (mutatingRef.current) {
+    if (disableActions) {
       return;
     }
 
     setSuccessMessage(null);
-    setRefreshWarning(null);
     setPanelMode({ type: 'create' });
   }
 
   function handleOpenEdit(clinic: ClinicResponse) {
-    if (mutatingRef.current) {
+    if (disableActions) {
       return;
     }
 
     setSuccessMessage(null);
-    setRefreshWarning(null);
     setPanelMode({ type: 'edit', clinic });
   }
 
   function handleClosePanel() {
-    if (mutatingRef.current) {
+    if (isMutating) {
       return;
     }
 
@@ -170,63 +78,18 @@ export function ClinicsWorkspace() {
   }
 
   async function handleCreateSubmit(input: CreateClinicInput): Promise<void> {
-    if (mutatingRef.current) {
-      return;
-    }
-
-    mutatingRef.current = true;
-    setIsMutating(true);
     setSuccessMessage(null);
-    setRefreshWarning(null);
-
-    try {
-      const { clinic } = await createClinic(authenticatedRequest, input);
-
-      if (!isMountedRef.current) {
-        return;
-      }
-
-      setPanelMode({ type: 'closed' });
-      setSuccessMessage(`Clinic "${clinic.name}" was created.`);
-      await loadClinics({ preserveList: true, fallbackClinic: clinic });
-    } finally {
-      mutatingRef.current = false;
-      if (isMountedRef.current) {
-        setIsMutating(false);
-      }
-    }
+    const { clinic } = await createClinicMutation.mutateAsync(input);
+    setPanelMode({ type: 'closed' });
+    setSuccessMessage(`Clinic "${clinic.name}" was created.`);
   }
 
   async function handleUpdateSubmit(clinicId: string, input: UpdateClinicInput): Promise<void> {
-    if (mutatingRef.current) {
-      return;
-    }
-
-    mutatingRef.current = true;
-    setIsMutating(true);
     setSuccessMessage(null);
-    setRefreshWarning(null);
-
-    try {
-      const { clinic } = await updateClinic(authenticatedRequest, clinicId, input);
-
-      if (!isMountedRef.current) {
-        return;
-      }
-
-      setPanelMode({ type: 'closed' });
-      setSuccessMessage(`Clinic "${clinic.name}" was updated.`);
-      await loadClinics({ preserveList: true, fallbackClinic: clinic });
-    } finally {
-      mutatingRef.current = false;
-      if (isMountedRef.current) {
-        setIsMutating(false);
-      }
-    }
+    const { clinic } = await updateClinicMutation.mutateAsync({ clinicId, input });
+    setPanelMode({ type: 'closed' });
+    setSuccessMessage(`Clinic "${clinic.name}" was updated.`);
   }
-
-  const editingClinicId = panelMode.type === 'edit' ? panelMode.clinic.id : null;
-  const disableActions = isMutating || isRefreshing;
 
   return (
     <div className="space-y-6">
@@ -260,7 +123,7 @@ export function ClinicsWorkspace() {
             size="sm"
             disabled={disableActions}
             onClick={() => {
-              void loadClinics({ preserveList: true });
+              void clinicsQuery.refetch();
             }}
           >
             {isRefreshing ? 'Refreshing…' : 'Refresh list'}
@@ -310,7 +173,7 @@ export function ClinicsWorkspace() {
         </section>
       )}
 
-      {listStatus === 'loading' && (
+      {isInitialLoading && (
         <section
           role="status"
           aria-live="polite"
@@ -320,9 +183,9 @@ export function ClinicsWorkspace() {
         </section>
       )}
 
-      {listStatus === 'error' && listError && (
+      {isInitialError && (
         <section className="space-y-4 rounded-lg border border-border bg-surface p-6">
-          <Alert variant="danger">{listError}</Alert>
+          <Alert variant="danger">{getClinicErrorMessage(clinicsQuery.error)}</Alert>
           <div>
             <Button
               type="button"
@@ -330,7 +193,7 @@ export function ClinicsWorkspace() {
               size="md"
               disabled={isMutating}
               onClick={() => {
-                void loadClinics();
+                void clinicsQuery.refetch();
               }}
             >
               Try again
@@ -339,7 +202,7 @@ export function ClinicsWorkspace() {
         </section>
       )}
 
-      {listStatus === 'loaded' && clinics.length === 0 && (
+      {hasLoadedData && clinics.length === 0 && (
         <section className="space-y-4 rounded-lg border border-border bg-surface px-6 py-10 text-center">
           <div className="space-y-1.5">
             <h2 className="text-base font-semibold text-text-primary">No clinics yet</h2>
@@ -361,7 +224,7 @@ export function ClinicsWorkspace() {
         </section>
       )}
 
-      {listStatus === 'loaded' && clinics.length > 0 && (
+      {hasLoadedData && clinics.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-text-secondary">
@@ -374,7 +237,7 @@ export function ClinicsWorkspace() {
               size="sm"
               disabled={disableActions}
               onClick={() => {
-                void loadClinics({ preserveList: true });
+                void clinicsQuery.refetch();
               }}
             >
               Refresh

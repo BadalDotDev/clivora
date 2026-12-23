@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/api-error';
-import { ClinicForm } from './clinic-form';
+import { ClinicForm } from './clinic-form/clinic-form';
 
 const existingClinic: ClinicResponse = {
   id: '660e8400-e29b-41d4-a716-446655440000',

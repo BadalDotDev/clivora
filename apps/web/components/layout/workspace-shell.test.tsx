@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { AuthUser } from '@clivora/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '@/providers/auth-provider';
-import { WorkspaceShell } from './workspace-shell';
+import { WorkspaceShell } from './workspace-shell/workspace-shell';
 
 let mockPathname = '/clinic';
 

@@ -94,9 +94,13 @@ apps/web/
     (auth)/
       layout.tsx
       login/page.tsx
+      forgot-password/page.tsx
+      reset-password/page.tsx
     (platform)/
       layout.tsx
-      platform/page.tsx
+      platform/
+        page.tsx
+        clinics/page.tsx
     (clinic)/
       layout.tsx
       clinic/page.tsx
@@ -108,22 +112,36 @@ apps/web/
     page.tsx
 
   components/
-    ui/          Button, Input, Alert primitives
-    layout/      WorkspaceShell (authenticated portal shell)
+    ui/                 Button, Input, Select, Alert primitives
+    layout/
+      workspace-shell/  Decomposed authenticated portal shell, sidebar, mobile drawer, nav config
 
   features/
-    auth/        Session store, auth service, hooks, role routes, LoginForm, RoleGuard, SignOutButton
-    health/      API health service
+    auth/               Session store, auth/password-reset services, hooks, role routes, forms, RoleGuard
+    clinics/            Platform clinic management (services, query keys, hooks, workspace, list, form)
+    health/             API health service
 
   lib/
-    api/         Fetch wrapper with Bearer auth and single 401 refresh retry
-    config/      Validated public environment configuration
+    api/                Fetch wrapper with Bearer auth and single 401 refresh retry
+    config/             Validated public environment configuration
+    query/              TanStack Query client factory and retry policy
 
   providers/
-    auth-provider.tsx
+    app-providers.tsx   Client QueryClientProvider + AuthProvider composition
+    auth-provider.tsx   Authenticated session state with optional onSessionReset hook
 ```
 
-Clinic management, booking, payment, and video feature modules have not been implemented yet.
+Clinic admin management (branches, services, doctors, assignments), guest booking, payment, and video feature modules have not been implemented yet.
+
+### State management and server-state conventions
+
+- **Server state:** Managed with `@tanstack/react-query`, configured once per browser instance via `createQueryClient()` inside `AppProviders` (`apps/web/providers/app-providers.tsx`). Defaults: `staleTime: 30_000`, `gcTime: 5 * 60_000`, `refetchOnWindowFocus: false`, mutations never auto-retry, and queries retry transient network / `5xx` errors at most once (never `4xx` or `AbortError`, avoiding duplicate retries alongside the API client's single 401 refresh retry).
+- **Local UI state:** Managed with React component state (panels, edit targets, form drafts, inline banners). No separate global client-state library (such as Zustand) is used.
+- **Session state:** Owned by `AuthProvider`. `AuthProvider` stays independent of TanStack Query and accepts an optional `onSessionReset` callback that `AppProviders` wires to `queryClient.cancelQueries()` and `queryClient.clear()`. It fires synchronously on `login` (before committing the new session), `logout`, `expired` (unrecoverable 401), `unauthenticated` restoration, and when a restored session changes user, role, or `clinicId`.
+- **Services:** Pure async functions (`features/*/services/`) own HTTP communication, optional `AbortSignal` forwarding, Zod response validation, and API error-code mapping. They accept an injected `authenticatedRequest` rather than importing React context or `sessionStore`.
+- **Query keys and tenant isolation:** Centralize keys in `features/*/queries/*-keys.ts`. Platform-wide keys use `['platform', ...]`; clinic-owned keys must include the authenticated `clinicId` (`['clinic', clinicId, ...]`) and gate hooks with `enabled` checks. Query keys and `enabled` checks are cache-hygiene controls only; API authorization remains authoritative.
+- **Mutation invalidation:** Update cached lists with the authoritative returned entity via `setQueryData` when preserving a successful save matters, and call `invalidateQueries` on the relevant key prefix so server ordering stays authoritative. When a follow-up refetch fails after a successful mutation, keep the saved record visible and surface a separate refresh warning.
+- **Feature-first organization:** Keep shared Zod schemas in `packages/shared`, reusable primitives in `components/ui/`, layout chrome in `components/layout/`, and feature-specific services, query keys, hooks, utils, and components together inside `features/<feature>/`. Prefer cohesive components (reviewing files past ~200–250 lines) and avoid generic CRUD abstractions.
 
 ### Frontend boundaries
 
@@ -165,7 +183,7 @@ Authentication and authorization are distinct responsibilities.
 - `RoleGuard` wraps `/platform`, `/clinic`, and `/doctor` as a **UX-only** control (handling loading, unauthenticated/logged-out/expired redirects to `/login`, retryable restoration errors, and wrong-role `Access restricted` views). Protected workspace content and chrome only render after authentication and role checks succeed.
 - Frontend guards do not replace API authorization or database tenant isolation.
 
-Note: Password-reset, forgot-password, and doctor invitation acceptance UI pages are not yet implemented in `apps/web`, and end-to-end manual browser QA against the live API is pending.
+Note: Forgot-password and reset-password UI pages are implemented in `apps/web`. Doctor invitation acceptance UI remains pending, and end-to-end manual browser QA against the live API is pending.
 
 ## 6. Integrations
 

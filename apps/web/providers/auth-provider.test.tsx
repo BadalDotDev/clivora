@@ -571,4 +571,134 @@ describe('AuthProvider and useAuth', () => {
     expect(setSessionSpy).not.toHaveBeenCalled();
     expect(store.getAccessToken()).toBeNull();
   });
+
+  it('invokes onSessionReset on unauthenticated restoration, login, logout, and expiry', async () => {
+    const onSessionReset = vi.fn();
+    const logoutDeferred = createDeferred<LogoutResponse>();
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { store, service } = createMocks({
+      refreshFn: vi.fn().mockRejectedValue(new ApiError(401, 'unauthorized')),
+      service: {
+        logoutStaff: vi.fn().mockReturnValue(logoutDeferred.promise),
+      },
+    });
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <AuthProvider store={store} service={service} onSessionReset={onSessionReset}>
+        {children}
+      </AuthProvider>
+    );
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('unauthenticated');
+    });
+    expect(onSessionReset).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await result.current.login({
+        email: 'admin@clivora.test',
+        password: 'Password123!',
+      });
+    });
+    expect(result.current.status).toBe('authenticated');
+    expect(onSessionReset).toHaveBeenCalledTimes(2);
+
+    // Trigger unrecoverable 401 from authenticatedRequest (refresh also fails with 401).
+    await act(async () => {
+      await expect(result.current.authenticatedRequest('/platform/clinics')).rejects.toMatchObject({
+        status: 401,
+      });
+    });
+    expect(result.current.status).toBe('expired');
+    expect(onSessionReset).toHaveBeenCalledTimes(3);
+
+    // Logout invokes onSessionReset synchronously before the API call resolves.
+    let logoutPromise!: Promise<void>;
+    act(() => {
+      logoutPromise = result.current.logout();
+    });
+    expect(onSessionReset).toHaveBeenCalledTimes(4);
+
+    await act(async () => {
+      logoutDeferred.resolve({ message: 'logged_out' });
+      await logoutPromise;
+    });
+  });
+
+  it('invokes onSessionReset when a restored session changes identity, not when it matches', async () => {
+    const onSessionReset = vi.fn();
+    const otherClinicAdmin: AuthUser = {
+      ...validUser,
+      clinicId: '990e8400-e29b-41d4-a716-446655440000',
+    };
+
+    const fetchCurrentUser = vi
+      .fn<AuthService['fetchCurrentUser']>()
+      .mockResolvedValueOnce({ user: validUser })
+      .mockResolvedValueOnce({ user: validUser })
+      .mockResolvedValueOnce({ user: otherClinicAdmin });
+
+    const { store, service } = createMocks({
+      service: { fetchCurrentUser },
+    });
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <AuthProvider store={store} service={service} onSessionReset={onSessionReset}>
+        {children}
+      </AuthProvider>
+    );
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('authenticated');
+    });
+    expect(onSessionReset).not.toHaveBeenCalled();
+
+    // Same user, role, and clinicId should preserve the cache.
+    await act(async () => {
+      await result.current.retrySessionRestore();
+    });
+    expect(result.current.status).toBe('authenticated');
+    expect(onSessionReset).not.toHaveBeenCalled();
+
+    // Different clinicId must reset the cache synchronously before committing.
+    await act(async () => {
+      await result.current.retrySessionRestore();
+    });
+    expect(result.current.status).toBe('authenticated');
+    expect(result.current.user).toEqual(otherClinicAdmin);
+    expect(onSessionReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('invokes onSessionReset when /auth/me rejects with 401 during session restoration', async () => {
+    const onSessionReset = vi.fn();
+    const { store, service } = createMocks({
+      service: {
+        fetchCurrentUser: vi.fn().mockRejectedValue(new ApiError(401, 'unauthorized')),
+      },
+    });
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <AuthProvider store={store} service={service} onSessionReset={onSessionReset}>
+        {children}
+      </AuthProvider>
+    );
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('unauthenticated');
+    });
+    expect(onSessionReset).toHaveBeenCalledTimes(1);
+  });
 });

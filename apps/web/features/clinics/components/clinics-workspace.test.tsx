@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import type { AuthUser, ClinicDetailResponse, ClinicResponse } from '@clivora/shared';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clinicKeys } from '@/features/clinics/queries/clinic-keys';
 import {
   createClinic,
   listClinics,
@@ -63,7 +65,22 @@ const clinicB: ClinicResponse = {
 
 const mockAuthenticatedRequest = vi.fn();
 
+function createTestQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        gcTime: 0,
+      },
+      mutations: {
+        retry: false,
+      },
+    },
+  });
+}
+
 function renderWorkspace() {
+  const queryClient = createTestQueryClient();
   const authValue: AuthContextValue = {
     status: 'authenticated',
     user: platformAdmin,
@@ -77,11 +94,15 @@ function renderWorkspace() {
       mockAuthenticatedRequest as unknown as AuthContextValue['authenticatedRequest'],
   };
 
-  return render(
-    <AuthContext.Provider value={authValue}>
-      <ClinicsWorkspace />
-    </AuthContext.Provider>,
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <AuthContext.Provider value={authValue}>
+        <ClinicsWorkspace />
+      </AuthContext.Provider>
+    </QueryClientProvider>,
   );
+
+  return { queryClient, ...view };
 }
 
 beforeEach(() => {
@@ -199,7 +220,8 @@ describe('ClinicsWorkspace', () => {
       .mockResolvedValueOnce({ clinics: [createdClinic, clinicA] });
     createClinicMock.mockResolvedValueOnce({ clinic: createdClinic });
 
-    renderWorkspace();
+    const { queryClient } = renderWorkspace();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
     await waitFor(() => {
       expect(screen.getByText('Sunrise Health Clinic')).toBeTruthy();
@@ -224,7 +246,10 @@ describe('ClinicsWorkspace', () => {
       minNoticeHours: 2,
       paymentMode: 'pay_at_clinic',
     });
-    expect(listClinicsMock).toHaveBeenCalledTimes(2);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: clinicKeys.list() });
+    await waitFor(() => {
+      expect(listClinicsMock).toHaveBeenCalledTimes(2);
+    });
     expect(screen.queryByRole('region', { name: 'Create clinic' })).toBeNull();
     expect(screen.getByText('Riverbend Clinic')).toBeTruthy();
   });
@@ -288,7 +313,8 @@ describe('ClinicsWorkspace', () => {
       .mockResolvedValueOnce({ clinics: [updatedClinic, clinicB] });
     updateClinicMock.mockResolvedValueOnce({ clinic: updatedClinic });
 
-    renderWorkspace();
+    const { queryClient } = renderWorkspace();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
     await waitFor(() => {
       expect(screen.getByText('Sunrise Health Clinic')).toBeTruthy();
@@ -307,7 +333,10 @@ describe('ClinicsWorkspace', () => {
     expect(updateClinicMock).toHaveBeenCalledWith(mockAuthenticatedRequest, clinicA.id, {
       name: 'Sunrise Care',
     });
-    expect(listClinicsMock).toHaveBeenCalledTimes(2);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: clinicKeys.list() });
+    await waitFor(() => {
+      expect(listClinicsMock).toHaveBeenCalledTimes(2);
+    });
     expect(screen.queryByRole('heading', { name: 'Edit Sunrise Health Clinic' })).toBeNull();
     expect(screen.getByText('Sunrise Care')).toBeTruthy();
   });
@@ -395,10 +424,10 @@ describe('ClinicsWorkspace', () => {
     await user.click(formSection.querySelector('button[type="submit"]') as HTMLButtonElement);
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/Changes were saved, but the clinic list could not be refreshed/),
-      ).toBeTruthy();
+      expect(screen.getByText(/The clinic list could not be refreshed\./)).toBeTruthy();
     });
+    expect(screen.queryByText(/Changes were saved/)).toBeNull();
+    expect(screen.getByText('Clinic "Harbor Clinic" was created.')).toBeTruthy();
     expect(screen.getByText('Harbor Clinic')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Refresh list' }));
@@ -428,14 +457,16 @@ describe('ClinicsWorkspace', () => {
     await user.type(screen.getByLabelText('Clinic name'), 'Northside Clinic');
 
     const formSection = screen.getByRole('region', { name: 'Create clinic' });
-    const submitButton = formSection.querySelector('button[type="submit"]') as HTMLButtonElement;
+    const form = formSection.querySelector('form') as HTMLFormElement;
 
     act(() => {
-      submitButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      submitButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fireEvent.submit(form);
+      fireEvent.submit(form);
     });
 
-    expect(createClinicMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(createClinicMock).toHaveBeenCalledTimes(1);
+    });
     expect(
       (screen.getByRole('button', { name: 'Edit Sunrise Health Clinic' }) as HTMLButtonElement)
         .disabled,
@@ -502,6 +533,70 @@ describe('ClinicsWorkspace', () => {
       (screen.getByRole('button', { name: 'Edit Metro Care Clinic' }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
+  });
+
+  it('keeps the neutral refresh warning when a manual refresh fails after an earlier save', async () => {
+    const user = userEvent.setup();
+    const createdClinic: ClinicResponse = {
+      ...clinicB,
+      id: 'bb0e8400-e29b-41d4-a716-446655440000',
+      name: 'Oakwood Clinic',
+      slug: 'oakwood-clinic',
+    };
+
+    listClinicsMock
+      .mockResolvedValueOnce({ clinics: [clinicA] })
+      .mockResolvedValueOnce({ clinics: [createdClinic, clinicA] })
+      .mockRejectedValueOnce(new ApiError(500, 'internal_error'));
+    createClinicMock.mockResolvedValueOnce({ clinic: createdClinic });
+
+    renderWorkspace();
+
+    await waitFor(() => {
+      expect(screen.getByText('Sunrise Health Clinic')).toBeTruthy();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Create clinic' }));
+    await user.type(screen.getByLabelText('Clinic name'), 'Oakwood Clinic');
+    const formSection = screen.getByRole('region', { name: 'Create clinic' });
+    await user.click(formSection.querySelector('button[type="submit"]') as HTMLButtonElement);
+
+    await waitFor(() => {
+      expect(screen.getByText('Clinic "Oakwood Clinic" was created.')).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(listClinicsMock).toHaveBeenCalledTimes(2);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/The clinic list could not be refreshed\./)).toBeTruthy();
+    });
+    expect(screen.queryByText(/Changes were saved/)).toBeNull();
+    expect(screen.getByText('Clinic "Oakwood Clinic" was created.')).toBeTruthy();
+    expect(screen.getByText('Oakwood Clinic')).toBeTruthy();
+  });
+
+  it('shows a non-save warning when a manual refresh fails', async () => {
+    const user = userEvent.setup();
+    listClinicsMock
+      .mockResolvedValueOnce({ clinics: [clinicA] })
+      .mockRejectedValueOnce(new ApiError(500, 'internal_error'));
+
+    renderWorkspace();
+
+    await waitFor(() => {
+      expect(screen.getByText('Sunrise Health Clinic')).toBeTruthy();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/The clinic list could not be refreshed\./)).toBeTruthy();
+    });
+    expect(screen.queryByText(/Changes were saved/)).toBeNull();
+    expect(screen.getByText('Sunrise Health Clinic')).toBeTruthy();
   });
 
   it('aborts the pending initial list request when unmounted', () => {
