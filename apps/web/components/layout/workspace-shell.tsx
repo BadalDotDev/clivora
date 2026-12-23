@@ -12,6 +12,7 @@ import { ROLE_HOME_PATHS } from '@/features/auth/utils/role-routes';
 type NavItem = {
   label: string;
   href: string;
+  exact?: boolean;
 };
 
 type WorkspaceMeta = {
@@ -22,7 +23,10 @@ type WorkspaceMeta = {
 const WORKSPACE_CONFIG: Record<UserRole, WorkspaceMeta> = {
   platform_admin: {
     workspaceLabel: 'Platform',
-    navItems: [{ label: 'Overview', href: ROLE_HOME_PATHS.platform_admin }],
+    navItems: [
+      { label: 'Overview', href: ROLE_HOME_PATHS.platform_admin, exact: true },
+      { label: 'Clinics', href: `${ROLE_HOME_PATHS.platform_admin}/clinics` },
+    ],
   },
   clinic_admin: {
     workspaceLabel: 'Clinic',
@@ -40,7 +44,11 @@ const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), [tabindex]:not([tab
 const iconButtonClasses =
   'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
-function isNavItemActive(pathname: string, href: string): boolean {
+function isNavItemActive(pathname: string, href: string, exact = false): boolean {
+  if (exact) {
+    return pathname === href;
+  }
+
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -114,7 +122,7 @@ function WorkspaceNavLinks({ navItems, pathname, onNavigate }: WorkspaceNavLinks
   return (
     <div className="flex flex-col gap-1">
       {navItems.map((item) => {
-        const isActive = isNavItemActive(pathname, item.href);
+        const isActive = isNavItemActive(pathname, item.href, item.exact);
 
         return (
           <Link

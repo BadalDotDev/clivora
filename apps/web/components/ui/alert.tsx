@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react';
 
-type AlertVariant = 'danger' | 'warning' | 'info';
+type AlertVariant = 'danger' | 'warning' | 'info' | 'success';
 
 type AlertProps = HTMLAttributes<HTMLDivElement> & {
   variant?: AlertVariant;
@@ -10,6 +10,7 @@ const variantStyles: Record<AlertVariant, string> = {
   danger: 'border-danger/30 bg-danger-subtle text-danger',
   warning: 'border-warning/30 bg-warning-subtle text-warning',
   info: 'border-info/30 bg-info-subtle text-info',
+  success: 'border-success/30 bg-success-subtle text-success',
 };
 
 export function Alert({ variant = 'info', className, role, ...props }: AlertProps) {

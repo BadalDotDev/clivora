@@ -179,6 +179,75 @@ describe('WorkspaceShell', () => {
     );
   });
 
+  it('shows Overview and Clinics for platform_admin and matches exact Overview route', () => {
+    mockPathname = '/platform';
+    renderShell({ status: 'authenticated', user: platformAdmin });
+
+    const sidebar = within(screen.getByRole('complementary'));
+    const overviewOnRoot = sidebar.getByRole('link', { name: 'Overview' });
+    const clinicsOnRoot = sidebar.getByRole('link', { name: 'Clinics' });
+    expect(overviewOnRoot.getAttribute('href')).toBe('/platform');
+    expect(clinicsOnRoot.getAttribute('href')).toBe('/platform/clinics');
+    expect(overviewOnRoot.getAttribute('aria-current')).toBe('page');
+    expect(clinicsOnRoot.getAttribute('aria-current')).toBeNull();
+
+    cleanup();
+
+    mockPathname = '/platform/clinics';
+    renderShell({ status: 'authenticated', user: platformAdmin });
+
+    const clinicsSidebar = within(screen.getByRole('complementary'));
+    expect(
+      clinicsSidebar.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(clinicsSidebar.getByRole('link', { name: 'Clinics' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+
+    cleanup();
+
+    mockPathname = '/platform/clinics/new';
+    renderShell({ status: 'authenticated', user: platformAdmin });
+
+    const nestedSidebar = within(screen.getByRole('complementary'));
+    expect(
+      nestedSidebar.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(nestedSidebar.getByRole('link', { name: 'Clinics' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+
+    cleanup();
+
+    mockPathname = '/platform-admin';
+    renderShell({ status: 'authenticated', user: platformAdmin });
+
+    const boundarySidebar = within(screen.getByRole('complementary'));
+    expect(
+      boundarySidebar.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(
+      boundarySidebar.getByRole('link', { name: 'Clinics' }).getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
+  it('shows Overview and Clinics in the mobile drawer for platform_admin with Clinics active on /platform/clinics', async () => {
+    const user = userEvent.setup();
+    mockPathname = '/platform/clinics';
+    renderShell({ status: 'authenticated', user: platformAdmin });
+
+    await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Workspace navigation' }));
+    const nav = dialog.getByRole('navigation', { name: 'Workspace navigation' });
+    expect(
+      within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Clinics' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+  });
+
   it('blocks same-tick synchronous duplicate Sign out clicks', async () => {
     let resolveLogout!: () => void;
     const logoutMock = vi.fn<AuthContextValue['logout']>().mockReturnValue(
