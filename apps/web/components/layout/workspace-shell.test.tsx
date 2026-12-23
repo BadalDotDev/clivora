@@ -166,15 +166,84 @@ describe('WorkspaceShell', () => {
   });
 
   it('respects path segment boundaries for active nav matching', () => {
-    mockPathname = '/clinic-admin';
-    renderShell({ status: 'authenticated', user: clinicAdmin });
+    mockPathname = '/doctor-portal';
+    renderShell({ status: 'authenticated', user: doctor });
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
+
+    cleanup();
+
+    mockPathname = '/doctor/schedule';
+    renderShell({ status: 'authenticated', user: doctor });
+    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+  });
+
+  it('shows Overview and Branches for clinic_admin and matches exact Overview route', () => {
+    mockPathname = '/clinic';
+    renderShell({ status: 'authenticated', user: clinicAdmin });
+
+    const sidebar = within(screen.getByRole('complementary'));
+    const overviewOnRoot = sidebar.getByRole('link', { name: 'Overview' });
+    const branchesOnRoot = sidebar.getByRole('link', { name: 'Branches' });
+    expect(overviewOnRoot.getAttribute('href')).toBe('/clinic');
+    expect(branchesOnRoot.getAttribute('href')).toBe('/clinic/branches');
+    expect(overviewOnRoot.getAttribute('aria-current')).toBe('page');
+    expect(branchesOnRoot.getAttribute('aria-current')).toBeNull();
 
     cleanup();
 
     mockPathname = '/clinic/branches';
     renderShell({ status: 'authenticated', user: clinicAdmin });
-    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe(
+
+    const branchesSidebar = within(screen.getByRole('complementary'));
+    expect(
+      branchesSidebar.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(
+      branchesSidebar.getByRole('link', { name: 'Branches' }).getAttribute('aria-current'),
+    ).toBe('page');
+
+    cleanup();
+
+    mockPathname = '/clinic/branches/123';
+    renderShell({ status: 'authenticated', user: clinicAdmin });
+
+    const nestedSidebar = within(screen.getByRole('complementary'));
+    expect(
+      nestedSidebar.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(nestedSidebar.getByRole('link', { name: 'Branches' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+
+    cleanup();
+
+    mockPathname = '/clinic-admin';
+    renderShell({ status: 'authenticated', user: clinicAdmin });
+
+    const boundarySidebar = within(screen.getByRole('complementary'));
+    expect(
+      boundarySidebar.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(
+      boundarySidebar.getByRole('link', { name: 'Branches' }).getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
+  it('shows Overview and Branches in the mobile drawer for clinic_admin with Branches active on /clinic/branches', async () => {
+    const user = userEvent.setup();
+    mockPathname = '/clinic/branches';
+    renderShell({ status: 'authenticated', user: clinicAdmin });
+
+    await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Workspace navigation' }));
+    const nav = dialog.getByRole('navigation', { name: 'Workspace navigation' });
+    expect(
+      within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Branches' }).getAttribute('aria-current')).toBe(
       'page',
     );
   });
@@ -415,6 +484,7 @@ describe('WorkspaceShell', () => {
 
     const closeButton = dialog.getByRole('button', { name: 'Close navigation menu' });
     const overviewLink = dialog.getByRole('link', { name: 'Overview' });
+    const branchesLink = dialog.getByRole('link', { name: 'Branches' });
     const signOutButton = dialog.getByRole('button', { name: 'Sign out' });
 
     expect(document.activeElement).toBe(closeButton);
@@ -427,6 +497,9 @@ describe('WorkspaceShell', () => {
 
     await user.tab();
     expect(document.activeElement).toBe(overviewLink);
+
+    await user.tab();
+    expect(document.activeElement).toBe(branchesLink);
 
     await user.tab();
     expect(document.activeElement).toBe(signOutButton);

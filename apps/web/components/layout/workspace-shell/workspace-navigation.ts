@@ -22,7 +22,10 @@ export const WORKSPACE_CONFIG: Record<UserRole, WorkspaceMeta> = {
   },
   clinic_admin: {
     workspaceLabel: 'Clinic',
-    navItems: [{ label: 'Overview', href: ROLE_HOME_PATHS.clinic_admin }],
+    navItems: [
+      { label: 'Overview', href: ROLE_HOME_PATHS.clinic_admin, exact: true },
+      { label: 'Branches', href: `${ROLE_HOME_PATHS.clinic_admin}/branches` },
+    ],
   },
   doctor: {
     workspaceLabel: 'Doctor',
