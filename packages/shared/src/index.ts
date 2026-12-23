@@ -5,3 +5,4 @@ export * from './schemas/branch.schema';
 export * from './schemas/clinic.schema';
 export * from './schemas/invite.schema';
 export * from './schemas/password-reset.schema';
+export * from './schemas/service.schema';
