@@ -96,6 +96,9 @@ apps/web/
       login/page.tsx
       forgot-password/page.tsx
       reset-password/page.tsx
+      accept-invite/
+        page.tsx
+        clinic-admin/page.tsx
     (platform)/
       layout.tsx
       platform/
@@ -103,7 +106,11 @@ apps/web/
         clinics/page.tsx
     (clinic)/
       layout.tsx
-      clinic/page.tsx
+      clinic/
+        page.tsx
+        branches/page.tsx
+        services/page.tsx
+        doctors/page.tsx
     (doctor)/
       layout.tsx
       doctor/page.tsx
@@ -118,7 +125,11 @@ apps/web/
 
   features/
     auth/               Session store, auth/password-reset services, hooks, role routes, forms, RoleGuard
-    clinics/            Platform clinic management (services, query keys, hooks, workspace, list, form)
+    clinics/            Platform clinic management (services, query keys, hooks, workspace, list, form, invite panel)
+    branches/           Clinic admin branch management (services, query keys, hooks, workspace, list, form)
+    services/           Clinic admin service management (services, query keys, hooks, utils, workspace, list, form)
+    doctors/            Clinic admin doctor management (services, query keys, hooks, utils, workspace, list, profile/assignment panels)
+    invites/            Staff invitation creation (authenticated) and public acceptance flows (credentials omitted)
     health/             API health service
 
   lib/
@@ -131,7 +142,7 @@ apps/web/
     auth-provider.tsx   Authenticated session state with optional onSessionReset hook
 ```
 
-Clinic admin management (branches, services, doctors, assignments), guest booking, payment, and video feature modules have not been implemented yet.
+Guest booking, payment, video consultation, pending invitation listing/revocation, and clinic-admin clinic settings editing have not been implemented yet.
 
 ### State management and server-state conventions
 
@@ -183,7 +194,7 @@ Authentication and authorization are distinct responsibilities.
 - `RoleGuard` wraps `/platform`, `/clinic`, and `/doctor` as a **UX-only** control (handling loading, unauthenticated/logged-out/expired redirects to `/login`, retryable restoration errors, and wrong-role `Access restricted` views). Protected workspace content and chrome only render after authentication and role checks succeed.
 - Frontend guards do not replace API authorization or database tenant isolation.
 
-Note: Forgot-password and reset-password UI pages are implemented in `apps/web`. Doctor invitation acceptance UI remains pending, and end-to-end manual browser QA against the live API is pending.
+Note: Forgot-password (`/forgot-password`), reset-password (`/reset-password`), and public invitation acceptance (`/accept-invite`, `/accept-invite/clinic-admin`) UI pages are implemented in `apps/web`. Token-bearing routes set `Referrer-Policy: no-referrer` in `apps/web/next.config.ts`, validate single tokens on the server with shared schemas (`resetTokenSchema`, `inviteTokenSchema`), and submit with `credentials: 'omit'` and no Authorization header or refresh retry. Authenticated invitation creation endpoints (`POST /invites/doctors`, `POST /invites/clinic-admins`) enforce per authenticated user rate limiting (15 requests per 15 minutes). End-to-end manual browser QA against the live API is pending.
 
 ## 6. Integrations
 

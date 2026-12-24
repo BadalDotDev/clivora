@@ -34,9 +34,13 @@ describe('Select', () => {
     const select = screen.getByLabelText('Payment mode') as HTMLSelectElement;
     expect(ref.current).toBe(select);
     expect(select.value).toBe('pay_at_clinic');
+    expect(select.className).toContain('appearance-none');
+    expect(select.className).toContain('cursor-pointer');
+    expect(select.className).toContain('disabled:cursor-not-allowed');
     expect(select.className).toContain('border-border-strong');
     expect(select.className).toContain('focus-visible:ring-ring');
     expect(select.className).not.toContain('focus-visible:ring-danger');
+    expect(select.parentElement?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
 
     await user.selectOptions(select, 'online_test');
     expect(onChange).toHaveBeenCalledTimes(1);

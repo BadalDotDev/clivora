@@ -6,15 +6,25 @@ const config: NextConfig = {
   // Linting runs at the repo root (pnpm lint), not inside next build.
   eslint: { ignoreDuringBuilds: true },
   async headers() {
+    const noReferrerHeaders = [
+      {
+        key: 'Referrer-Policy',
+        value: 'no-referrer',
+      },
+    ];
+
     return [
       {
         source: '/reset-password',
-        headers: [
-          {
-            key: 'Referrer-Policy',
-            value: 'no-referrer',
-          },
-        ],
+        headers: noReferrerHeaders,
+      },
+      {
+        source: '/accept-invite',
+        headers: noReferrerHeaders,
+      },
+      {
+        source: '/accept-invite/clinic-admin',
+        headers: noReferrerHeaders,
       },
     ];
   },

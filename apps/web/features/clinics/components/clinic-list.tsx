@@ -9,15 +9,19 @@ const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
 type ClinicListProps = {
   clinics: ClinicResponse[];
   editingClinicId: string | null;
+  invitingClinicId?: string | null;
   disabled?: boolean;
   onEdit: (clinic: ClinicResponse) => void;
+  onInviteAdmin?: (clinic: ClinicResponse) => void;
 };
 
 export function ClinicList({
   clinics,
   editingClinicId,
+  invitingClinicId = null,
   disabled = false,
   onEdit,
+  onInviteAdmin,
 }: ClinicListProps) {
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
@@ -50,13 +54,14 @@ export function ClinicList({
         <tbody className="block divide-y divide-border md:table-row-group">
           {clinics.map((clinic) => {
             const isEditing = clinic.id === editingClinicId;
+            const isInviting = clinic.id === invitingClinicId;
 
             return (
               <tr
                 key={clinic.id}
                 className={[
                   'block space-y-3 p-4 md:table-row md:space-y-0 md:p-0',
-                  isEditing ? 'bg-brand-subtle/40' : 'hover:bg-surface-muted/50',
+                  isEditing || isInviting ? 'bg-brand-subtle/40' : 'hover:bg-surface-muted/50',
                 ].join(' ')}
               >
                 <td className="block md:table-cell md:px-4 md:py-3.5">
@@ -100,18 +105,33 @@ export function ClinicList({
                   </span>
                 </td>
 
-                <td className="flex justify-end pt-1 md:table-cell md:px-4 md:py-3.5 md:pt-3.5 md:text-right">
-                  <Button
-                    type="button"
-                    variant={isEditing ? 'secondary' : 'outline'}
-                    size="sm"
-                    disabled={disabled}
-                    aria-label={isEditing ? `Editing ${clinic.name}` : `Edit ${clinic.name}`}
-                    aria-current={isEditing ? 'true' : undefined}
-                    onClick={() => onEdit(clinic)}
-                  >
-                    {isEditing ? 'Editing' : 'Edit'}
-                  </Button>
+                <td className="flex flex-wrap justify-end gap-2 pt-1 md:table-cell md:px-4 md:py-3.5 md:pt-3.5 md:text-right">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant={isEditing ? 'secondary' : 'outline'}
+                      size="sm"
+                      disabled={disabled}
+                      aria-label={isEditing ? `Editing ${clinic.name}` : `Edit ${clinic.name}`}
+                      aria-current={isEditing ? 'true' : undefined}
+                      onClick={() => onEdit(clinic)}
+                    >
+                      {isEditing ? 'Editing' : 'Edit'}
+                    </Button>
+                    {onInviteAdmin && (
+                      <Button
+                        type="button"
+                        variant={isInviting ? 'secondary' : 'outline'}
+                        size="sm"
+                        disabled={disabled}
+                        aria-label={`Invite admin for ${clinic.name}`}
+                        aria-current={isInviting ? 'true' : undefined}
+                        onClick={() => onInviteAdmin(clinic)}
+                      >
+                        {isInviting ? 'Inviting' : 'Invite admin'}
+                      </Button>
+                    )}
+                  </div>
                 </td>
               </tr>
             );
