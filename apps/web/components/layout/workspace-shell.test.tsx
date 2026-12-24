@@ -179,17 +179,20 @@ describe('WorkspaceShell', () => {
     );
   });
 
-  it('shows Overview and Branches for clinic_admin and matches exact Overview route', () => {
+  it('shows Overview, Branches, and Doctors for clinic_admin and matches exact Overview route', () => {
     mockPathname = '/clinic';
     renderShell({ status: 'authenticated', user: clinicAdmin });
 
     const sidebar = within(screen.getByRole('complementary'));
     const overviewOnRoot = sidebar.getByRole('link', { name: 'Overview' });
     const branchesOnRoot = sidebar.getByRole('link', { name: 'Branches' });
+    const doctorsOnRoot = sidebar.getByRole('link', { name: 'Doctors' });
     expect(overviewOnRoot.getAttribute('href')).toBe('/clinic');
     expect(branchesOnRoot.getAttribute('href')).toBe('/clinic/branches');
+    expect(doctorsOnRoot.getAttribute('href')).toBe('/clinic/doctors');
     expect(overviewOnRoot.getAttribute('aria-current')).toBe('page');
     expect(branchesOnRoot.getAttribute('aria-current')).toBeNull();
+    expect(doctorsOnRoot.getAttribute('aria-current')).toBeNull();
 
     cleanup();
 
@@ -203,6 +206,9 @@ describe('WorkspaceShell', () => {
     expect(
       branchesSidebar.getByRole('link', { name: 'Branches' }).getAttribute('aria-current'),
     ).toBe('page');
+    expect(
+      branchesSidebar.getByRole('link', { name: 'Doctors' }).getAttribute('aria-current'),
+    ).toBeNull();
 
     cleanup();
 
@@ -216,6 +222,41 @@ describe('WorkspaceShell', () => {
     expect(nestedSidebar.getByRole('link', { name: 'Branches' }).getAttribute('aria-current')).toBe(
       'page',
     );
+    expect(nestedSidebar.getByRole('link', { name: 'Doctors' }).getAttribute('aria-current')).toBe(
+      null,
+    );
+
+    cleanup();
+
+    mockPathname = '/clinic/doctors';
+    renderShell({ status: 'authenticated', user: clinicAdmin });
+
+    const doctorsSidebar = within(screen.getByRole('complementary'));
+    expect(
+      doctorsSidebar.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(
+      doctorsSidebar.getByRole('link', { name: 'Branches' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(doctorsSidebar.getByRole('link', { name: 'Doctors' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+
+    cleanup();
+
+    mockPathname = '/clinic/doctors/123';
+    renderShell({ status: 'authenticated', user: clinicAdmin });
+
+    const nestedDoctorsSidebar = within(screen.getByRole('complementary'));
+    expect(
+      nestedDoctorsSidebar.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(
+      nestedDoctorsSidebar.getByRole('link', { name: 'Branches' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(
+      nestedDoctorsSidebar.getByRole('link', { name: 'Doctors' }).getAttribute('aria-current'),
+    ).toBe('page');
 
     cleanup();
 
@@ -229,11 +270,14 @@ describe('WorkspaceShell', () => {
     expect(
       boundarySidebar.getByRole('link', { name: 'Branches' }).getAttribute('aria-current'),
     ).toBeNull();
+    expect(
+      boundarySidebar.getByRole('link', { name: 'Doctors' }).getAttribute('aria-current'),
+    ).toBeNull();
   });
 
-  it('shows Overview and Branches in the mobile drawer for clinic_admin with Branches active on /clinic/branches', async () => {
+  it('shows Overview, Branches, and Doctors in the mobile drawer for clinic_admin with Doctors active on /clinic/doctors', async () => {
     const user = userEvent.setup();
-    mockPathname = '/clinic/branches';
+    mockPathname = '/clinic/doctors';
     renderShell({ status: 'authenticated', user: clinicAdmin });
 
     await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
@@ -243,7 +287,10 @@ describe('WorkspaceShell', () => {
     expect(
       within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
     ).toBeNull();
-    expect(within(nav).getByRole('link', { name: 'Branches' }).getAttribute('aria-current')).toBe(
+    expect(
+      within(nav).getByRole('link', { name: 'Branches' }).getAttribute('aria-current'),
+    ).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Doctors' }).getAttribute('aria-current')).toBe(
       'page',
     );
   });
@@ -485,6 +532,7 @@ describe('WorkspaceShell', () => {
     const closeButton = dialog.getByRole('button', { name: 'Close navigation menu' });
     const overviewLink = dialog.getByRole('link', { name: 'Overview' });
     const branchesLink = dialog.getByRole('link', { name: 'Branches' });
+    const doctorsLink = dialog.getByRole('link', { name: 'Doctors' });
     const signOutButton = dialog.getByRole('button', { name: 'Sign out' });
 
     expect(document.activeElement).toBe(closeButton);
@@ -500,6 +548,9 @@ describe('WorkspaceShell', () => {
 
     await user.tab();
     expect(document.activeElement).toBe(branchesLink);
+
+    await user.tab();
+    expect(document.activeElement).toBe(doctorsLink);
 
     await user.tab();
     expect(document.activeElement).toBe(signOutButton);

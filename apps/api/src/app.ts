@@ -7,11 +7,15 @@ import { prisma } from './lib/prisma';
 import { createAuthRouter } from './routes/auth.routes';
 import cookieParser from 'cookie-parser';
 import { createClinicBranchRouter } from './routes/clinic-branch.routes';
+import { createClinicDoctorAssignmentRouter } from './routes/clinic-doctor-assignment.routes';
+import { createClinicDoctorRouter } from './routes/clinic-doctor.routes';
 import { createClinicServiceRouter } from './routes/clinic-service.routes';
 import { createInviteRouter } from './routes/invite.routes';
 import { createPlatformClinicRouter } from './routes/platform-clinic.routes';
 import { createBranchService } from './services/branch.service';
 import { createClinicService } from './services/clinic.service';
+import { createDoctorAssignmentService } from './services/doctor-assignment.service';
+import { createDoctorService } from './services/doctor.service';
 import { createEmailService } from './services/email.service';
 import { createPasswordResetService } from './services/password-reset.service';
 import { createServiceService } from './services/service.service';
@@ -25,6 +29,8 @@ export function createApp(config: Config): Express {
   const emailService = createEmailService(config);
   const branchService = createBranchService({ prisma });
   const clinicService = createClinicService({ prisma });
+  const doctorAssignmentService = createDoctorAssignmentService({ prisma });
+  const doctorService = createDoctorService({ prisma });
   const serviceService = createServiceService({ prisma });
   const passwordResetService = createPasswordResetService({
     prisma,
@@ -50,6 +56,8 @@ export function createApp(config: Config): Express {
   app.use(cookieParser());
   app.use('/auth', createAuthRouter(config, passwordResetService));
   app.use('/clinic/branches', createClinicBranchRouter(config, branchService));
+  app.use('/clinic/doctors', createClinicDoctorRouter(config, doctorService));
+  app.use('/clinic/doctors', createClinicDoctorAssignmentRouter(config, doctorAssignmentService));
   app.use('/clinic/services', createClinicServiceRouter(config, serviceService));
   app.use('/invites', createInviteRouter(config, emailService));
   app.use('/platform/clinics', createPlatformClinicRouter(config, clinicService));
