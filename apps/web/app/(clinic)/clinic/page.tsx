@@ -20,7 +20,12 @@ const CLINIC_MODULES = [
   {
     title: 'Doctors',
     href: '/clinic/doctors',
-    description: 'Invite doctors, edit profiles, and assign branches and services.',
+    description: 'Invite doctors, edit profiles, assign branches/services, and manage schedules.',
+  },
+  {
+    title: 'Closures',
+    href: '/clinic/closures',
+    description: 'Schedule clinic-wide holidays and branch-specific closure dates.',
   },
   {
     title: 'Settings',

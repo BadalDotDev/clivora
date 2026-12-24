@@ -7,13 +7,17 @@ import { DoctorBranchesPanel } from '@/features/doctors/components/doctor-branch
 import { DoctorProfileForm } from '@/features/doctors/components/doctor-profile-form';
 import { DoctorServicesPanel } from '@/features/doctors/components/doctor-services-panel';
 import { getDoctorDisplayName } from '@/features/doctors/utils/doctor-form.utils';
+import { ClinicDoctorAvailabilityPanel } from '@/features/scheduling/components/clinic-doctor-availability-panel';
+import { ClinicDoctorTimeOffPanel } from '@/features/scheduling/components/clinic-doctor-time-off-panel';
 
-export type ManagementTab = 'profile' | 'branches' | 'services';
+export type ManagementTab = 'profile' | 'branches' | 'services' | 'availability' | 'leave';
 
 const MANAGEMENT_TABS: readonly { id: ManagementTab; label: string }[] = [
   { id: 'profile', label: 'Profile' },
   { id: 'branches', label: 'Branches' },
   { id: 'services', label: 'Services' },
+  { id: 'availability', label: 'Availability' },
+  { id: 'leave', label: 'Leave' },
 ];
 
 type DoctorManagementPanelProps = {
@@ -38,6 +42,8 @@ export function DoctorManagementPanel({
     profile: null,
     branches: null,
     services: null,
+    availability: null,
+    leave: null,
   });
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
@@ -144,6 +150,10 @@ export function DoctorManagementPanel({
         {activeTab === 'services' && (
           <DoctorServicesPanel key={doctor.id} doctor={doctor} onClose={onClose} />
         )}
+        {activeTab === 'availability' && (
+          <ClinicDoctorAvailabilityPanel key={doctor.id} doctor={doctor} />
+        )}
+        {activeTab === 'leave' && <ClinicDoctorTimeOffPanel key={doctor.id} doctor={doctor} />}
       </div>
     </section>
   );
