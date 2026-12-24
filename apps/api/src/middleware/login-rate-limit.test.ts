@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getClientRateLimitKey } from './login-rate-limit';
+import { getAuthenticatedUserRateLimitKey, getClientRateLimitKey } from './login-rate-limit';
 
 describe('getClientRateLimitKey', () => {
   it('accepts a valid IPv4 address', () => {
@@ -26,5 +26,20 @@ describe('getClientRateLimitKey', () => {
 
   it('uses a fallback key when the header contains an invalid IP', () => {
     expect(getClientRateLimitKey('203.0.113.77, 49.34.238.37')).toBe('unknown-client');
+  });
+});
+
+describe('getAuthenticatedUserRateLimitKey', () => {
+  it('prefixes and trims a valid authenticated user ID', () => {
+    expect(getAuthenticatedUserRateLimitKey('  user-123  ')).toBe('user:user-123');
+  });
+
+  it('throws when the authenticated user ID is missing or blank', () => {
+    expect(() => getAuthenticatedUserRateLimitKey(undefined)).toThrow(
+      'Authenticated user ID is required for rate limiting.',
+    );
+    expect(() => getAuthenticatedUserRateLimitKey('   ')).toThrow(
+      'Authenticated user ID is required for rate limiting.',
+    );
   });
 });

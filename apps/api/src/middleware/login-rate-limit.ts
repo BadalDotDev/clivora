@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import type { AuthenticatedRequest } from './authenticate';
 
 const UNKNOWN_CLIENT_KEY = 'unknown-client';
 
@@ -12,6 +13,16 @@ export function getClientRateLimitKey(cfConnectingIp: string | undefined): strin
 
   // Handles IPv6 addresses using express-rate-limit's subnet logic.
   return ipKeyGenerator(clientIp);
+}
+
+export function getAuthenticatedUserRateLimitKey(userId: string | undefined): string {
+  const normalizedUserId = userId?.trim();
+
+  if (!normalizedUserId) {
+    throw new Error('Authenticated user ID is required for rate limiting.');
+  }
+
+  return `user:${normalizedUserId}`;
 }
 
 export function createLoginRateLimiter() {
@@ -80,6 +91,21 @@ export function createAcceptInviteRateLimiter() {
     message: {
       error: 'too_many_requests',
       message: 'Too many invitation acceptance attempts. Please try again later.',
+    },
+  });
+}
+
+export function createInviteRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 15,
+    keyGenerator: (req) =>
+      getAuthenticatedUserRateLimitKey((req as Partial<AuthenticatedRequest>).user?.userId),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many invitation requests. Please try again later.',
     },
   });
 }

@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 import type {
   AcceptClinicAdminInviteInput,
   AcceptDoctorInviteInput,
@@ -6,15 +5,15 @@ import type {
 } from '@clivora/shared';
 import type { PrismaClient } from '../../generated/prisma/client';
 import { ClinicNotFoundError } from './clinic.service';
-import type { EmailMessage } from './email.service';
+import {
+  generateInviteToken,
+  getInviteExpiryDate,
+  hashInviteToken,
+  isPrismaUniqueConstraintError,
+  sendInviteEmailOrRevoke,
+  type InviteEmailService,
+} from './invite.helpers';
 import { hashPassword } from './password.service';
-
-const INVITE_TOKEN_BYTES = 32;
-const INVITE_EXPIRY_HOURS = 48;
-
-type InviteEmailService = {
-  sendEmail(message: EmailMessage): Promise<void>;
-};
 
 type InviteServiceDependencies = {
   prisma: PrismaClient;
@@ -26,36 +25,6 @@ type InviteServiceDependencies = {
 type AcceptInviteRequest =
   | { role: 'doctor'; input: AcceptDoctorInviteInput }
   | { role: 'clinic_admin'; input: AcceptClinicAdminInviteInput };
-
-function buildInviteEmail(role: InviteRole, to: string, invitationUrl: string): EmailMessage {
-  if (role === 'clinic_admin') {
-    return {
-      to,
-      subject: 'You are invited to join Clivora as a clinic administrator',
-      text: [
-        'You have been invited to manage a clinic on Clivora as a clinic administrator.',
-        '',
-        `Accept your invitation: ${invitationUrl}`,
-        '',
-        'This invitation expires in 48 hours.',
-        'If you were not expecting this invitation, you can ignore this email.',
-      ].join('\n'),
-    };
-  }
-
-  return {
-    to,
-    subject: 'You are invited to join Clivora as a doctor',
-    text: [
-      'You have been invited to join a clinic on Clivora as a doctor.',
-      '',
-      `Accept your invitation: ${invitationUrl}`,
-      '',
-      'This invitation expires in 48 hours.',
-      'If you were not expecting this invitation, you can ignore this email.',
-    ].join('\n'),
-  };
-}
 
 export function createInviteService({
   prisma,
@@ -93,52 +62,24 @@ export function createInviteService({
           acceptedAt: null,
           revokedAt: null,
         },
-        data: {
-          revokedAt: currentTime,
-        },
+        data: { revokedAt: currentTime },
       });
 
       return tx.invite.create({
-        data: {
-          clinicId,
-          email: normalizedEmail,
-          role,
-          tokenHash,
-          expiresAt,
-        },
+        data: { clinicId, email: normalizedEmail, role, tokenHash, expiresAt },
       });
     });
 
-    const invitationPath =
-      role === 'clinic_admin' ? '/accept-invite/clinic-admin' : '/accept-invite';
-    const invitationUrl = new URL(invitationPath, webOrigin);
-    invitationUrl.searchParams.set('token', token);
-
-    try {
-      await emailService.sendEmail(
-        buildInviteEmail(role, normalizedEmail, invitationUrl.toString()),
-      );
-    } catch (emailError) {
-      try {
-        await prisma.invite.updateMany({
-          where: {
-            id: invite.id,
-            acceptedAt: null,
-            revokedAt: null,
-          },
-          data: {
-            revokedAt: now(),
-          },
-        });
-      } catch (revocationError) {
-        throw new AggregateError(
-          [emailError, revocationError],
-          'Invitation email delivery failed, and the invitation could not be revoked.',
-        );
-      }
-
-      throw emailError;
-    }
+    await sendInviteEmailOrRevoke({
+      prisma,
+      emailService,
+      webOrigin,
+      now,
+      inviteId: invite.id,
+      role,
+      email: normalizedEmail,
+      token,
+    });
   }
 
   async function acceptInvite(request: AcceptInviteRequest): Promise<void> {
@@ -151,15 +92,9 @@ export function createInviteService({
         role: request.role,
         acceptedAt: null,
         revokedAt: null,
-        expiresAt: {
-          gt: currentTime,
-        },
+        expiresAt: { gt: currentTime },
       },
-      select: {
-        id: true,
-        clinicId: true,
-        email: true,
-      },
+      select: { id: true, clinicId: true, email: true },
     });
 
     if (!invite) {
@@ -175,13 +110,9 @@ export function createInviteService({
           id: invite.id,
           acceptedAt: null,
           revokedAt: null,
-          expiresAt: {
-            gt: transactionTime,
-          },
+          expiresAt: { gt: transactionTime },
         },
-        data: {
-          acceptedAt: transactionTime,
-        },
+        data: { acceptedAt: transactionTime },
       });
 
       if (result.count !== 1) {
@@ -199,9 +130,7 @@ export function createInviteService({
             name: request.input.name,
             passwordHash,
           },
-          select: {
-            id: true,
-          },
+          select: { id: true },
         });
 
         userId = user.id;
@@ -215,11 +144,7 @@ export function createInviteService({
 
       if (request.role === 'doctor') {
         await tx.doctor.create({
-          data: {
-            userId,
-            clinicId: invite.clinicId,
-            specialty: request.input.specialty,
-          },
+          data: { userId, clinicId: invite.clinicId, specialty: request.input.specialty },
         });
       }
     });
@@ -251,20 +176,4 @@ export function createInviteService({
       return acceptInvite({ role: 'clinic_admin', input });
     },
   };
-}
-
-function generateInviteToken(): string {
-  return randomBytes(INVITE_TOKEN_BYTES).toString('hex');
-}
-
-function hashInviteToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}
-
-function getInviteExpiryDate(now: Date = new Date()): Date {
-  return new Date(now.getTime() + INVITE_EXPIRY_HOURS * 60 * 60 * 1000);
-}
-
-function isPrismaUniqueConstraintError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 }

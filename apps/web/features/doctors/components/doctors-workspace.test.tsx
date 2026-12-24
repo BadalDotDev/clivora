@@ -1,14 +1,6 @@
 // @vitest-environment jsdom
-import type {
-  AuthUser,
-  BranchResponse,
-  DoctorBranchAssignmentResponse,
-  DoctorResponse,
-  DoctorServiceAssignmentResponse,
-  ServiceResponse,
-} from '@clivora/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import type { DoctorResponse } from '@clivora/shared';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listBranches } from '@/features/branches/services/branches.service';
@@ -19,9 +11,15 @@ import {
   updateDoctor,
 } from '@/features/doctors/services/doctors.service';
 import { listServices } from '@/features/services/services/services.service';
-import { ApiError } from '@/lib/api/api-error';
-import { AuthContext, type AuthContextValue } from '@/providers/auth-provider';
-import { DoctorsWorkspace } from './doctors-workspace';
+import {
+  branchA,
+  branchAssignment,
+  doctorA,
+  doctorB,
+  renderDoctorsWorkspace,
+  serviceA,
+  serviceAssignment,
+} from './doctors-workspace.test-utils';
 
 vi.mock('@/features/doctors/services/doctors.service', async (importOriginal) => {
   const actual =
@@ -63,115 +61,6 @@ const listDoctorBranchesMock = vi.mocked(listDoctorBranches);
 const listServicesMock = vi.mocked(listServices);
 const listDoctorServicesMock = vi.mocked(listDoctorServices);
 
-const clinicAId = '660e8400-e29b-41d4-a716-446655440000';
-const clinicBId = '770e8400-e29b-41d4-a716-446655440000';
-
-const clinicAAdmin: AuthUser = {
-  id: '22222222-2222-4222-8222-222222222222',
-  email: 'admin@clinic-a.test',
-  role: 'clinic_admin',
-  clinicId: clinicAId,
-};
-
-const clinicBAdmin: AuthUser = {
-  id: '33333333-3333-4333-8333-333333333333',
-  email: 'admin@clinic-b.test',
-  role: 'clinic_admin',
-  clinicId: clinicBId,
-};
-
-const doctorA: DoctorResponse = {
-  id: 'cc0e8400-e29b-41d4-a716-446655440000',
-  specialty: 'Cardiology',
-  bio: 'Cardiology demo profile.',
-  photoUrl: null,
-  yearsExperience: 8,
-  languages: ['English'],
-  slotMinutes: 30,
-  bufferMinutes: 10,
-  isActive: true,
-  user: { name: 'Dr. Asha Rao', email: 'asha@clivora.test' },
-  createdAt: '2026-12-23T10:00:00.000Z',
-  updatedAt: '2026-12-23T10:00:00.000Z',
-};
-
-const doctorB: DoctorResponse = {
-  ...doctorA,
-  id: 'dd0e8400-e29b-41d4-a716-446655440000',
-  specialty: 'Dermatology',
-  user: { name: 'Dr. Vikram Nair', email: 'vikram@clivora.test' },
-};
-
-const branchA: BranchResponse = {
-  id: '110e8400-e29b-41d4-a716-446655440000',
-  name: 'Indiranagar Branch',
-  address: '100 Feet Road',
-  city: 'Bengaluru',
-  phone: null,
-  isActive: true,
-  createdAt: '2026-12-23T10:00:00.000Z',
-  updatedAt: '2026-12-23T10:00:00.000Z',
-};
-
-const serviceA: ServiceResponse = {
-  id: 'aa0e8400-e29b-41d4-a716-446655440000',
-  name: 'General Consultation',
-  category: 'Primary Care',
-  allowedVisitTypes: ['in_clinic', 'virtual'],
-  isActive: true,
-  createdAt: '2026-12-23T10:00:00.000Z',
-  updatedAt: '2026-12-23T10:00:00.000Z',
-};
-
-const branchAssignment: DoctorBranchAssignmentResponse = {
-  doctorId: doctorA.id,
-  branchId: branchA.id,
-  createdAt: '2026-12-23T10:00:00.000Z',
-};
-
-const serviceAssignment: DoctorServiceAssignmentResponse = {
-  doctorId: doctorA.id,
-  serviceId: serviceA.id,
-  pricePaise: 50000,
-  visitTypes: ['in_clinic'],
-  createdAt: '2026-12-23T10:00:00.000Z',
-};
-
-const mockAuthenticatedRequest = vi.fn();
-
-function createAuthValue(user: AuthUser): AuthContextValue {
-  return {
-    status: 'authenticated',
-    user,
-    error: null,
-    login: vi.fn<AuthContextValue['login']>().mockResolvedValue(user),
-    logout: vi.fn<AuthContextValue['logout']>().mockResolvedValue(undefined),
-    retrySessionRestore: vi
-      .fn<AuthContextValue['retrySessionRestore']>()
-      .mockResolvedValue(undefined),
-    authenticatedRequest:
-      mockAuthenticatedRequest as unknown as AuthContextValue['authenticatedRequest'],
-  };
-}
-
-function renderWorkspace(user: AuthUser = clinicAAdmin) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
-  });
-  const authValue = createAuthValue(user);
-
-  return {
-    queryClient,
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={authValue}>
-          <DoctorsWorkspace />
-        </AuthContext.Provider>
-      </QueryClientProvider>,
-    ),
-  };
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   listDoctorsMock.mockResolvedValue({ doctors: [doctorA, doctorB] });
@@ -188,7 +77,7 @@ afterEach(() => {
 
 describe('DoctorsWorkspace', () => {
   it('renders heading, invitation copy, doctors list, and no Create Doctor button', async () => {
-    renderWorkspace();
+    renderDoctorsWorkspace();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Doctors' })).toBeTruthy();
     expect(
@@ -202,7 +91,7 @@ describe('DoctorsWorkspace', () => {
 
   it('opens the management panel on Edit, focuses the heading, and supports keyboard tab navigation', async () => {
     const user = userEvent.setup();
-    renderWorkspace();
+    renderDoctorsWorkspace();
     await waitFor(() => expect(screen.getByText('Dr. Asha Rao')).toBeTruthy());
 
     await user.click(screen.getByRole('button', { name: 'Edit Dr. Asha Rao' }));
@@ -255,7 +144,7 @@ describe('DoctorsWorkspace', () => {
     const updated: DoctorResponse = { ...doctorA, specialty: 'Neurology' };
     updateDoctorMock.mockResolvedValueOnce({ doctor: updated });
 
-    renderWorkspace();
+    renderDoctorsWorkspace();
     await waitFor(() => expect(screen.getByText('Dr. Asha Rao')).toBeTruthy());
 
     await user.click(screen.getByRole('button', { name: 'Edit Dr. Asha Rao' }));
@@ -269,99 +158,6 @@ describe('DoctorsWorkspace', () => {
         'Doctor "Dr. Asha Rao" profile was updated.',
       ]),
     );
-    expect(screen.queryByRole('heading', { name: 'Manage Dr. Asha Rao' })).toBeNull();
-  });
-
-  it('updates open assignment panel live when the selected doctor is deactivated from DoctorList', async () => {
-    const user = userEvent.setup();
-    const deactivated: DoctorResponse = { ...doctorA, isActive: false };
-    updateDoctorMock.mockResolvedValueOnce({ doctor: deactivated });
-    listDoctorsMock
-      .mockResolvedValueOnce({ doctors: [doctorA, doctorB] })
-      .mockResolvedValueOnce({ doctors: [deactivated, doctorB] });
-
-    renderWorkspace();
-    await waitFor(() => expect(screen.getByText('Dr. Asha Rao')).toBeTruthy());
-
-    await user.click(screen.getByRole('button', { name: 'Edit Dr. Asha Rao' }));
-    await user.click(screen.getByRole('tab', { name: 'Branches' }));
-    await waitFor(() => expect(screen.getByText('Indiranagar Branch')).toBeTruthy());
-
-    await user.click(screen.getByRole('button', { name: 'Deactivate Dr. Asha Rao' }));
-    await user.click(screen.getByRole('button', { name: 'Confirm deactivate Dr. Asha Rao' }));
-
-    await waitFor(() => expect(screen.getByText(/This doctor is inactive\./)).toBeTruthy());
-    expect(document.activeElement).not.toBe(
-      screen.getByRole('heading', { name: 'Manage Dr. Asha Rao' }),
-    );
-    expect(screen.getByText('Doctor "Dr. Asha Rao" was deactivated.').getAttribute('role')).toBe(
-      'status',
-    );
-    expect(screen.queryByText(/profile was updated/)).toBeNull();
-  });
-
-  it('resets tab and feedback when switching doctors and closes cleanly on Close', async () => {
-    const user = userEvent.setup();
-    renderWorkspace();
-    await waitFor(() => expect(screen.getByText('Dr. Asha Rao')).toBeTruthy());
-
-    await user.click(screen.getByRole('button', { name: 'Edit Dr. Asha Rao' }));
-    await user.click(screen.getByRole('tab', { name: 'Services' }));
-    await waitFor(() => expect(screen.getByText('General Consultation')).toBeTruthy());
-
-    await user.click(screen.getByRole('button', { name: 'Edit Dr. Vikram Nair' }));
-    expect(screen.getByRole('heading', { name: 'Manage Dr. Vikram Nair' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Profile' }).getAttribute('aria-selected')).toBe('true');
-
-    await user.click(screen.getAllByRole('button', { name: 'Close' })[0] as HTMLElement);
-    expect(screen.queryByRole('heading', { name: 'Manage Dr. Vikram Nair' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Editing Dr. Vikram Nair' })).toBeNull();
-  });
-
-  it('preserves selection during transient refetch error and closes only when a successful refetch drops the doctor', async () => {
-    const user = userEvent.setup();
-    listDoctorsMock
-      .mockResolvedValueOnce({ doctors: [doctorA, doctorB] })
-      .mockRejectedValueOnce(new ApiError(503, 'internal_error'))
-      .mockResolvedValueOnce({ doctors: [doctorB] });
-
-    renderWorkspace();
-    await waitFor(() => expect(screen.getByText('Dr. Asha Rao')).toBeTruthy());
-
-    await user.click(screen.getByRole('button', { name: 'Edit Dr. Asha Rao' }));
-    expect(screen.getByRole('heading', { name: 'Manage Dr. Asha Rao' })).toBeTruthy();
-
-    await user.click(screen.getByRole('button', { name: 'Refresh' }));
-    await waitFor(() =>
-      expect(screen.getByText(/The doctor list could not be refreshed\./)).toBeTruthy(),
-    );
-    expect(screen.getByRole('heading', { name: 'Manage Dr. Asha Rao' })).toBeTruthy();
-
-    await user.click(screen.getByRole('button', { name: 'Refresh list' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Manage Dr. Asha Rao' })).toBeNull(),
-    );
-    expect(screen.getByText('Dr. Vikram Nair')).toBeTruthy();
-  });
-
-  it('remounts cleanly and clears selected doctor state when clinicId changes', async () => {
-    const user = userEvent.setup();
-    const { queryClient, rerender } = renderWorkspace(clinicAAdmin);
-    await waitFor(() => expect(screen.getByText('Dr. Asha Rao')).toBeTruthy());
-
-    await user.click(screen.getByRole('button', { name: 'Edit Dr. Asha Rao' }));
-    expect(screen.getByRole('heading', { name: 'Manage Dr. Asha Rao' })).toBeTruthy();
-
-    listDoctorsMock.mockResolvedValueOnce({ doctors: [doctorB] });
-    rerender(
-      <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={createAuthValue(clinicBAdmin)}>
-          <DoctorsWorkspace />
-        </AuthContext.Provider>
-      </QueryClientProvider>,
-    );
-
-    await waitFor(() => expect(screen.getByText('Dr. Vikram Nair')).toBeTruthy());
     expect(screen.queryByRole('heading', { name: 'Manage Dr. Asha Rao' })).toBeNull();
   });
 });

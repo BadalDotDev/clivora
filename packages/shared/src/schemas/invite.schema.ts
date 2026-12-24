@@ -10,7 +10,7 @@ export const inviteRoleSchema = z.enum(['clinic_admin', 'doctor']);
  * Exact format generated for invitation tokens: 32 random bytes as lowercase hex.
  * No trimming is applied so surrounding whitespace is rejected.
  */
-const inviteTokenSchema = z
+export const inviteTokenSchema = z
   .string()
   .length(64, 'Invalid invitation token format.')
   .regex(/^[a-f0-9]{64}$/, 'Invalid invitation token format.');

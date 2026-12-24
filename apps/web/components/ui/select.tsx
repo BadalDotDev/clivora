@@ -5,7 +5,26 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
 };
 
 const baseStyles =
-  'h-11 w-full rounded-md border bg-surface px-3 text-sm text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-muted disabled:opacity-60';
+  'h-11 w-full cursor-pointer appearance-none rounded-md border bg-surface py-2 pl-3.5 pr-10 text-sm text-text-primary shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary disabled:opacity-60';
+
+function ChevronDownIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
   { hasError = false, className, children, ...props },
@@ -18,8 +37,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   const classes = [baseStyles, borderStyles, className].filter(Boolean).join(' ');
 
   return (
-    <select ref={ref} className={classes} {...props}>
-      {children}
-    </select>
+    <div className="relative w-full">
+      <select ref={ref} className={classes} {...props}>
+        {children}
+      </select>
+      <ChevronDownIcon />
+    </div>
   );
 });

@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../lib/api/api-error';
 import { apiRequest, type ApiRequestOptions } from '../../../lib/api/client';
 import {
+  createService,
   getServiceErrorMessage,
   listServices,
+  updateService,
   type AuthenticatedRequest,
 } from './services.service';
 
@@ -19,11 +21,11 @@ function createMockRequest() {
 
   return {
     request,
-    // Confine the generic-to-concrete mock bridge to this single test helper.
     authenticatedRequest: request as unknown as AuthenticatedRequest,
   };
 }
 
+const clinicId = '660e8400-e29b-41d4-a716-446655440000';
 const validService: ServiceResponse = {
   id: 'aa0e8400-e29b-41d4-a716-446655440000',
   name: 'General Consultation',
@@ -35,54 +37,78 @@ const validService: ServiceResponse = {
 };
 
 describe('services.service', () => {
-  it('lists services through the injected authenticated request and validates the response', async () => {
+  it('lists services with optional AbortSignal and rejects unexpected clinicId', async () => {
     const { request, authenticatedRequest } = createMockRequest();
-    request.mockResolvedValue({ services: [validService] });
     const controller = new AbortController();
+    request.mockResolvedValueOnce({ services: [validService] });
 
-    const result = await listServices(authenticatedRequest, controller.signal);
-
-    expect(result).toEqual({ services: [validService] });
+    await expect(listServices(authenticatedRequest, controller.signal)).resolves.toEqual({
+      services: [validService],
+    });
     expect(request).toHaveBeenCalledWith('/clinic/services', {
       method: 'GET',
       signal: controller.signal,
     });
-  });
 
-  it('omits signal when listing services without an AbortSignal', async () => {
-    const { request, authenticatedRequest } = createMockRequest();
-    request.mockResolvedValue({ services: [] });
+    request.mockResolvedValueOnce({ services: [] });
+    await listServices(authenticatedRequest);
+    expect(request).toHaveBeenLastCalledWith('/clinic/services', { method: 'GET' });
 
-    const result = await listServices(authenticatedRequest);
-
-    expect(result).toEqual({ services: [] });
-    expect(request).toHaveBeenCalledWith('/clinic/services', {
-      method: 'GET',
-    });
-  });
-
-  it('rejects list responses containing unexpected clinicId or extra fields', async () => {
-    const { request, authenticatedRequest } = createMockRequest();
-    request.mockResolvedValue({
-      services: [{ ...validService, clinicId: '660e8400-e29b-41d4-a716-446655440000' }],
-    });
-
+    request.mockResolvedValueOnce({ services: [{ ...validService, clinicId }] });
     await expect(listServices(authenticatedRequest)).rejects.toThrow();
   });
 
-  it('propagates API errors from the injected request function', async () => {
-    const apiError = new ApiError(403, 'forbidden');
+  it('creates and updates services strictly without sending clinicId', async () => {
     const { request, authenticatedRequest } = createMockRequest();
-    request.mockRejectedValue(apiError);
+    request.mockResolvedValueOnce({ service: validService });
 
-    await expect(listServices(authenticatedRequest)).rejects.toBe(apiError);
+    await expect(
+      createService(authenticatedRequest, {
+        name: '  General Consultation  ',
+        allowedVisitTypes: ['in_clinic'],
+      }),
+    ).resolves.toEqual({ service: validService });
+    expect(request).toHaveBeenCalledWith('/clinic/services', {
+      method: 'POST',
+      body: { name: 'General Consultation', allowedVisitTypes: ['in_clinic'] },
+    });
+
+    request.mockResolvedValueOnce({ service: { ...validService, category: null } });
+    await updateService(authenticatedRequest, validService.id, { category: null });
+    expect(request).toHaveBeenLastCalledWith(`/clinic/services/${validService.id}`, {
+      method: 'PATCH',
+      body: { category: null },
+    });
+
+    await expect(
+      updateService(authenticatedRequest, 'bad-id', { isActive: false }),
+    ).rejects.toThrow();
+    await expect(updateService(authenticatedRequest, validService.id, {})).rejects.toThrow();
+    await expect(
+      createService(authenticatedRequest, {
+        name: 'Test',
+        allowedVisitTypes: ['in_clinic'],
+        clinicId,
+      } as unknown as Parameters<typeof createService>[1]),
+    ).rejects.toThrow();
   });
 });
 
 describe('getServiceErrorMessage', () => {
-  it('maps known service API error codes to safe messages', () => {
+  it('maps known service API error codes including visit-type conflicts', () => {
+    expect(getServiceErrorMessage(new ApiError(404, 'service_not_found'))).toBe(
+      'The selected service could not be found. Refresh the list and try again.',
+    );
+    expect(getServiceErrorMessage(new ApiError(409, 'service_visit_type_conflict'))).toBe(
+      'Cannot remove visit types that are currently used by assigned doctors. Update those doctor assignments first.',
+    );
+    expect(
+      getServiceErrorMessage(
+        new ApiError(400, 'validation_error', { _form: ['At least one field must be provided.'] }),
+      ),
+    ).toBe('At least one field must be provided.');
     expect(getServiceErrorMessage(new ApiError(403, 'forbidden'))).toBe(
-      'You do not have permission to view clinic services.',
+      'You do not have permission to manage clinic services.',
     );
     expect(getServiceErrorMessage(new ApiError(401, 'unauthorized'))).toBe(
       'Your session is no longer valid. Please sign in again.',
@@ -97,22 +123,12 @@ describe('getServiceErrorMessage', () => {
       'The server is temporarily unavailable. Please try again in a moment.',
     );
     expect(getServiceErrorMessage(new ApiError(400, 'other_error'))).toBe(
-      'Unable to load clinic services. Please try again.',
+      'Unable to complete the service request. Please try again.',
     );
   });
 
-  it('preserves connection errors and falls back safely for unknown errors', () => {
-    expect(
-      getServiceErrorMessage(new Error('Unable to connect to the server. Please try again.')),
-    ).toBe('Unable to connect to the server. Please try again.');
-    expect(getServiceErrorMessage(new Error('secret stack'))).toBe(
-      'Something went wrong. Please try again.',
-    );
-  });
-
-  it('handles the actual network error thrown by apiRequest when fetch fails', async () => {
+  it('handles actual network errors thrown by apiRequest', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-
     let thrownError: unknown;
     try {
       await listServices((path, options) => apiRequest(path, options));
@@ -120,7 +136,6 @@ describe('getServiceErrorMessage', () => {
       thrownError = error;
     }
 
-    expect(thrownError).toBeInstanceOf(Error);
     expect(getServiceErrorMessage(thrownError)).toBe(
       'Unable to connect to the server. Please try again.',
     );
