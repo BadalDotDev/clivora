@@ -100,7 +100,25 @@ export const updateClinicSchema = z
   });
 
 /**
- * Public-safe clinic object returned by platform clinic endpoints.
+ * Request body for PATCH /clinic/settings (clinic administrator self-service).
+ *
+ * Slug, ID, and demo status are intentionally excluded and remain platform-admin controlled.
+ */
+export const updateClinicSettingsSchema = z
+  .object({
+    name: clinicNameSchema.optional(),
+    timezone: clinicTimezoneSchema.optional(),
+    cancellationHours: cancellationHoursSchema.optional(),
+    minNoticeHours: minNoticeHoursSchema.optional(),
+    paymentMode: paymentModeSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: 'At least one field must be provided.',
+  });
+
+/**
+ * Public-safe clinic object returned by platform and clinic settings endpoints.
  */
 export const clinicSchema = z
   .object({
@@ -133,6 +151,7 @@ export type PaymentMode = z.infer<typeof paymentModeSchema>;
 export type ClinicIdParam = z.infer<typeof clinicIdParamSchema>;
 export type CreateClinicInput = z.infer<typeof createClinicSchema>;
 export type UpdateClinicInput = z.infer<typeof updateClinicSchema>;
+export type UpdateClinicSettingsInput = z.infer<typeof updateClinicSettingsSchema>;
 export type ClinicResponse = z.infer<typeof clinicSchema>;
 export type ClinicDetailResponse = z.infer<typeof clinicResponseSchema>;
 export type ClinicsListResponse = z.infer<typeof clinicsListResponseSchema>;

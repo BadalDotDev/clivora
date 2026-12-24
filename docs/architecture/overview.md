@@ -111,6 +111,7 @@ apps/web/
         branches/page.tsx
         services/page.tsx
         doctors/page.tsx
+        settings/page.tsx
     (doctor)/
       layout.tsx
       doctor/page.tsx
@@ -129,6 +130,7 @@ apps/web/
     branches/           Clinic admin branch management (services, query keys, hooks, workspace, list, form)
     services/           Clinic admin service management (services, query keys, hooks, utils, workspace, list, form)
     doctors/            Clinic admin doctor management (services, query keys, hooks, utils, workspace, list, profile/assignment panels)
+    clinic-settings/    Clinic admin self-service clinic settings (services, query keys, hooks, utils, workspace, form)
     invites/            Staff invitation creation (authenticated) and public acceptance flows (credentials omitted)
     health/             API health service
 
@@ -142,7 +144,7 @@ apps/web/
     auth-provider.tsx   Authenticated session state with optional onSessionReset hook
 ```
 
-Guest booking, payment, video consultation, pending invitation listing/revocation, and clinic-admin clinic settings editing have not been implemented yet.
+Guest booking, payment, video consultation, and pending invitation listing/revocation have not been implemented yet.
 
 ### State management and server-state conventions
 

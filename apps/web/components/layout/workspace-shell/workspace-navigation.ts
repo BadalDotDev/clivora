@@ -27,6 +27,7 @@ export const WORKSPACE_CONFIG: Record<UserRole, WorkspaceMeta> = {
       { label: 'Branches', href: `${ROLE_HOME_PATHS.clinic_admin}/branches` },
       { label: 'Services', href: `${ROLE_HOME_PATHS.clinic_admin}/services` },
       { label: 'Doctors', href: `${ROLE_HOME_PATHS.clinic_admin}/doctors` },
+      { label: 'Settings', href: `${ROLE_HOME_PATHS.clinic_admin}/settings` },
     ],
   },
   doctor: {
