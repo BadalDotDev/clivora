@@ -79,9 +79,23 @@ export const publicHoldResponseSchema = z
   })
   .strict();
 
+export const publicHoldIdParamSchema = z
+  .object({
+    holdId: z.string().uuid('Invalid hold ID.'),
+  })
+  .strict();
+
+export const releasePublicHoldResponseSchema = z
+  .object({
+    status: z.enum(['released', 'expired', 'already_released']),
+  })
+  .strict();
+
 export type PublicSlotsQuery = z.infer<typeof publicSlotsQuerySchema>;
 export type PublicSlotResponse = z.infer<typeof publicSlotSchema>;
 export type PublicSlotsResponse = z.infer<typeof publicSlotsResponseSchema>;
 export type CreatePublicHoldInput = z.infer<typeof createPublicHoldSchema>;
 export type PublicHoldResponse = z.infer<typeof publicHoldSchema>;
 export type PublicHoldDetailResponse = z.infer<typeof publicHoldResponseSchema>;
+export type PublicHoldIdParam = z.infer<typeof publicHoldIdParamSchema>;
+export type ReleasePublicHoldResponse = z.infer<typeof releasePublicHoldResponseSchema>;

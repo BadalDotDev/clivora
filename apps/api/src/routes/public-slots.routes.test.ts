@@ -7,11 +7,13 @@ import { createPublicSlotsRouter } from './public-slots.routes';
 
 const mockListPublicSlots = vi.fn();
 const mockCreateTemporaryHold = vi.fn();
+const mockReleaseTemporaryHold = vi.fn();
 
 const branchId = '110e8400-e29b-41d4-a716-446655440000';
 const doctorId = '330e8400-e29b-41d4-a716-446655440000';
 const serviceId = 'aa0e8400-e29b-41d4-a716-446655440000';
 const holdId = '880e8400-e29b-41d4-a716-446655440000';
+const holdToken = 'a'.repeat(64);
 
 const validHoldBody = {
   clinicSlug: 'sunrise-health',
@@ -44,6 +46,7 @@ function createTestApp() {
     createPublicSlotsRouter({
       listPublicSlots: mockListPublicSlots,
       createTemporaryHold: mockCreateTemporaryHold,
+      releaseTemporaryHold: mockReleaseTemporaryHold,
     }),
   );
   const onError: ErrorRequestHandler = (_err, _req, res, _next) => {
@@ -63,7 +66,8 @@ beforeEach(() => {
     bufferMinutes: 10,
     slots: [],
   });
-  mockCreateTemporaryHold.mockResolvedValue(holdResponse);
+  mockCreateTemporaryHold.mockResolvedValue({ hold: holdResponse, holdToken });
+  mockReleaseTemporaryHold.mockResolvedValue({ status: 'released' });
   app = createTestApp();
 });
 
@@ -93,7 +97,7 @@ describe('/public slots and holds routes', () => {
   it('creates a hold with 201 and maps 404/409/400/500 cleanly', async () => {
     const okRes = await request(app).post('/public/holds').send(validHoldBody);
     expect(okRes.status).toBe(201);
-    expect(okRes.body).toEqual({ hold: holdResponse });
+    expect(okRes.body).toEqual({ hold: holdResponse, holdToken });
 
     const overrideRes = await request(app)
       .post('/public/holds')

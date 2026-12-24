@@ -67,6 +67,7 @@ export function createSlotHoldTestContext() {
       isActive: true,
       slotMinutes: 30,
       bufferMinutes: 15,
+      user: { isActive: true },
     });
     m.queryRaw.mockImplementation(async (strings: TemplateStringsArray) => {
       const sql = strings.join('');
@@ -80,7 +81,15 @@ export function createSlotHoldTestContext() {
           },
         ];
       }
-      return [{ id: doctorId, is_active: true, slot_minutes: 30, buffer_minutes: 15 }];
+      return [
+        {
+          id: doctorId,
+          is_active: true,
+          user_is_active: true,
+          slot_minutes: 30,
+          buffer_minutes: 15,
+        },
+      ];
     });
     m.branchFindUnique.mockResolvedValue({ id: branchA, isActive: true });
     m.doctorBranchFindUnique.mockResolvedValue({ clinicId });

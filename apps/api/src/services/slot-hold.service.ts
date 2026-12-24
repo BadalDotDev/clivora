@@ -2,11 +2,14 @@ import {
   generateAvailableSlots,
   HOLD_DURATION_MINUTES,
   type CreatePublicHoldInput,
-  type PublicHoldResponse,
+  type PublicHoldWithTokenResponse,
   type PublicSlotsQuery,
   type PublicSlotsResponse,
+  type ReleasePublicHoldResponse,
 } from '@clivora/shared';
 import type { PrismaClient } from '../../generated/prisma/client';
+import { HoldNotReleasableError, releaseTemporaryHoldRecord } from './hold-release.service';
+import { generateHoldToken, hashHoldToken } from './hold-token';
 import {
   expireStaleHolds,
   HOLD_SELECT,
@@ -20,7 +23,7 @@ import {
   validateDoctorBranchAccess,
 } from './slot-hold.helpers';
 
-export { PublicResourceNotFoundError, SlotUnavailableError };
+export { HoldNotReleasableError, PublicResourceNotFoundError, SlotUnavailableError };
 
 type SlotHoldServiceDependencies = {
   prisma: PrismaClient;
@@ -42,9 +45,15 @@ export function createSlotHoldService({
 
       const doctor = await prisma.doctor.findUnique({
         where: { id_clinicId: { id: query.doctorId, clinicId: clinic.id } },
-        select: { id: true, isActive: true, slotMinutes: true, bufferMinutes: true },
+        select: {
+          id: true,
+          isActive: true,
+          slotMinutes: true,
+          bufferMinutes: true,
+          user: { select: { isActive: true } },
+        },
       });
-      if (!doctor || !doctor.isActive) {
+      if (!doctor || !doctor.isActive || !doctor.user.isActive) {
         throw new PublicResourceNotFoundError('Doctor is unavailable.');
       }
 
@@ -87,7 +96,7 @@ export function createSlotHoldService({
       };
     },
 
-    async createTemporaryHold(input: CreatePublicHoldInput): Promise<PublicHoldResponse> {
+    async createTemporaryHold(input: CreatePublicHoldInput): Promise<PublicHoldWithTokenResponse> {
       const requestedStartsAt = new Date(input.startsAt);
       const requestedIso = requestedStartsAt.toISOString();
 
@@ -139,6 +148,8 @@ export function createSlotHoldService({
 
           const endsAt = new Date(requestedStartsAt.getTime() + doctor.slot_minutes * 60_000);
           const holdExpiresAt = new Date(currentTime.getTime() + HOLD_DURATION_MINUTES * 60_000);
+          const holdToken = generateHoldToken();
+          const holdTokenHash = hashHoldToken(holdToken);
 
           const created = await tx.appointment.create({
             data: {
@@ -155,11 +166,12 @@ export function createSlotHoldService({
               paymentMode: clinic.payment_mode,
               paymentStatus: 'pending',
               holdExpiresAt,
+              holdTokenHash,
             },
             select: HOLD_SELECT,
           });
 
-          return serializeHold(created, holdExpiresAt);
+          return { hold: serializeHold(created, holdExpiresAt), holdToken };
         });
       } catch (error) {
         if (isExclusionViolationError(error)) {
@@ -167,6 +179,10 @@ export function createSlotHoldService({
         }
         throw error;
       }
+    },
+
+    releaseTemporaryHold(holdId: string, holdToken: string): Promise<ReleasePublicHoldResponse> {
+      return releaseTemporaryHoldRecord({ prisma, holdId, holdToken, now });
     },
   };
 }

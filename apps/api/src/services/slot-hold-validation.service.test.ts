@@ -12,7 +12,7 @@ const { m, prisma, resetDefaults } = createSlotHoldTestContext();
 beforeEach(resetDefaults);
 
 describe('createSlotHoldService validation cases', () => {
-  it('rejects inactive doctor, inactive branch, and inactive service', async () => {
+  it('rejects inactive doctor, inactive doctor user, inactive branch, and inactive service', async () => {
     const service = createSlotHoldService({ prisma, now: () => fixedNow });
 
     m.queryRaw
@@ -25,7 +25,36 @@ describe('createSlotHoldService validation cases', () => {
         },
       ])
       .mockResolvedValueOnce([
-        { id: doctorId, is_active: false, slot_minutes: 30, buffer_minutes: 15 },
+        {
+          id: doctorId,
+          is_active: false,
+          user_is_active: true,
+          slot_minutes: 30,
+          buffer_minutes: 15,
+        },
+      ]);
+    await expect(service.createTemporaryHold(holdInput)).rejects.toBeInstanceOf(
+      PublicResourceNotFoundError,
+    );
+
+    resetDefaults();
+    m.queryRaw
+      .mockResolvedValueOnce([
+        {
+          id: clinicId,
+          timezone: 'Asia/Kolkata',
+          min_notice_hours: 0,
+          payment_mode: 'pay_at_clinic',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: doctorId,
+          is_active: true,
+          user_is_active: false,
+          slot_minutes: 30,
+          buffer_minutes: 15,
+        },
       ]);
     await expect(service.createTemporaryHold(holdInput)).rejects.toBeInstanceOf(
       PublicResourceNotFoundError,
@@ -88,7 +117,13 @@ describe('createSlotHoldService validation cases', () => {
         },
       ])
       .mockResolvedValueOnce([
-        { id: doctorId, is_active: true, slot_minutes: 30, buffer_minutes: 15 },
+        {
+          id: doctorId,
+          is_active: true,
+          user_is_active: true,
+          slot_minutes: 30,
+          buffer_minutes: 15,
+        },
       ]);
     const service = createSlotHoldService({ prisma, now: () => fixedNow });
     await expect(service.createTemporaryHold(holdInput)).rejects.toBeInstanceOf(

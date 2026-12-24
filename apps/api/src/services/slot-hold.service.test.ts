@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hashHoldToken } from './hold-token';
 import { isExclusionViolationError } from './slot-hold.helpers';
 import {
   createSlotHoldService,
@@ -28,8 +29,20 @@ describe('createSlotHoldService', () => {
           },
         ];
       }
+      if (sql.includes('FROM "doctors"')) {
+        expect(sql).toContain('INNER JOIN "users"');
+        expect(sql).toContain('FOR UPDATE OF d');
+      }
       events.push(sql.includes('FOR UPDATE') ? 'doctor_for_update' : 'doctor_unlocked');
-      return [{ id: doctorId, is_active: true, slot_minutes: 30, buffer_minutes: 15 }];
+      return [
+        {
+          id: doctorId,
+          is_active: true,
+          user_is_active: true,
+          slot_minutes: 30,
+          buffer_minutes: 15,
+        },
+      ];
     });
     const postLockNow = new Date('2026-06-15T00:02:00.000Z');
     const nowSpy = vi.fn(() => {
@@ -38,8 +51,10 @@ describe('createSlotHoldService', () => {
     });
 
     const service = createSlotHoldService({ prisma, now: nowSpy });
-    await service.createTemporaryHold(holdInput);
+    const created = await service.createTemporaryHold(holdInput);
 
+    expect(created.holdToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(created.hold).not.toHaveProperty('holdTokenHash');
     expect(events).toEqual(['clinic_for_share', 'doctor_for_update', 'now']);
     expect(m.apptUpdateMany).toHaveBeenCalledWith({
       where: { clinicId, doctorId, status: 'held', holdExpiresAt: { lte: postLockNow } },
@@ -54,6 +69,7 @@ describe('createSlotHoldService', () => {
           holdExpiresAt: new Date('2026-06-15T00:12:00.000Z'),
           endsAt: new Date('2026-06-15T04:00:00.000Z'),
           pricePaise: 50000,
+          holdTokenHash: hashHoldToken(created.holdToken),
         }),
       }),
     );
@@ -111,6 +127,17 @@ describe('createSlotHoldService', () => {
     m.clinicFindUnique.mockResolvedValueOnce(null);
     await expect(
       service.listPublicSlots({ clinicSlug: 'missing', branchId: branchA, doctorId }),
+    ).rejects.toBeInstanceOf(PublicResourceNotFoundError);
+
+    m.doctorFindUnique.mockResolvedValueOnce({
+      id: doctorId,
+      isActive: true,
+      slotMinutes: 30,
+      bufferMinutes: 15,
+      user: { isActive: false },
+    });
+    await expect(
+      service.listPublicSlots({ clinicSlug: 'sunrise-health', branchId: branchA, doctorId }),
     ).rejects.toBeInstanceOf(PublicResourceNotFoundError);
   });
 });

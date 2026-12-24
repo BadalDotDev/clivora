@@ -28,6 +28,7 @@ export type LockedClinicForHold = {
 export type LockedDoctorForHold = {
   id: string;
   is_active: boolean;
+  user_is_active: boolean;
   slot_minutes: number;
   buffer_minutes: number;
 };
@@ -50,12 +51,18 @@ export async function lockClinicAndDoctorForHold(
   if (!clinic) throw new PublicResourceNotFoundError('Clinic not found.');
 
   const [doctor] = await tx.$queryRaw<LockedDoctorForHold[]>`
-    SELECT "id", "is_active", "slot_minutes", "buffer_minutes"
-    FROM "doctors"
-    WHERE "id" = ${doctorId}::uuid AND "clinic_id" = ${clinic.id}::uuid
-    FOR UPDATE
+    SELECT
+      d."id",
+      d."is_active",
+      d."slot_minutes",
+      d."buffer_minutes",
+      u."is_active" AS "user_is_active"
+    FROM "doctors" d
+    INNER JOIN "users" u ON u."id" = d."user_id" AND u."clinic_id" = d."clinic_id"
+    WHERE d."id" = ${doctorId}::uuid AND d."clinic_id" = ${clinic.id}::uuid
+    FOR UPDATE OF d
   `;
-  if (!doctor || !doctor.is_active) {
+  if (!doctor || !doctor.is_active || !doctor.user_is_active) {
     throw new PublicResourceNotFoundError('Doctor is unavailable.');
   }
 
