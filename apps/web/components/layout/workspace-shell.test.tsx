@@ -88,9 +88,10 @@ describe('WorkspaceShell core rendering and sign out', () => {
 
     cleanup();
 
-    mockPathname = '/doctor/schedule';
+    mockPathname = '/doctor/availability';
     renderShell({ status: 'authenticated', user: doctor });
-    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe(
+    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Availability' }).getAttribute('aria-current')).toBe(
       'page',
     );
   });

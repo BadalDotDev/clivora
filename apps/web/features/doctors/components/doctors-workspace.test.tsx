@@ -126,7 +126,16 @@ describe('DoctorsWorkspace', () => {
     expect(document.activeElement).toBe(profileTab);
     expect(profileTab.getAttribute('aria-selected')).toBe('true');
 
+    const leaveTab = screen.getByRole('tab', { name: 'Leave' });
+    const availabilityTab = screen.getByRole('tab', { name: 'Availability' });
+
     await user.keyboard('{End}');
+    expect(document.activeElement).toBe(leaveTab);
+
+    await user.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(availabilityTab);
+
+    await user.keyboard('{ArrowLeft}');
     expect(document.activeElement).toBe(servicesTab);
 
     await user.keyboard('{ArrowLeft}');
@@ -136,7 +145,7 @@ describe('DoctorsWorkspace', () => {
     expect(document.activeElement).toBe(profileTab);
 
     await user.keyboard('{ArrowLeft}');
-    expect(document.activeElement).toBe(servicesTab);
+    expect(document.activeElement).toBe(leaveTab);
   });
 
   it('saves profile edits with a single success banner and closes the panel', async () => {

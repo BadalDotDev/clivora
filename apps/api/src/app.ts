@@ -7,12 +7,17 @@ import { prisma } from './lib/prisma';
 import { createAuthRouter } from './routes/auth.routes';
 import cookieParser from 'cookie-parser';
 import { createClinicBranchRouter } from './routes/clinic-branch.routes';
+import { createClinicClosuresRouter } from './routes/clinic-closures.routes';
 import { createClinicDoctorAssignmentRouter } from './routes/clinic-doctor-assignment.routes';
 import { createClinicDoctorRouter } from './routes/clinic-doctor.routes';
+import { createClinicScheduleRouter } from './routes/clinic-schedule.routes';
 import { createClinicServiceRouter } from './routes/clinic-service.routes';
 import { createClinicSettingsRouter } from './routes/clinic-settings.routes';
+import { createDoctorScheduleRouter } from './routes/doctor-schedule.routes';
 import { createInviteRouter } from './routes/invite.routes';
 import { createPlatformClinicRouter } from './routes/platform-clinic.routes';
+import { createPublicSlotsRouter } from './routes/public-slots.routes';
+import { createAvailabilityService } from './services/availability.service';
 import { createBranchService } from './services/branch.service';
 import { createClinicService } from './services/clinic.service';
 import { createClinicSettingsService } from './services/clinic-settings.service';
@@ -21,6 +26,8 @@ import { createDoctorService } from './services/doctor.service';
 import { createEmailService } from './services/email.service';
 import { createPasswordResetService } from './services/password-reset.service';
 import { createServiceService } from './services/service.service';
+import { createSlotHoldService } from './services/slot-hold.service';
+import { createTimeOffService } from './services/time-off.service';
 
 function isMalformedJsonError(err: unknown): boolean {
   return err instanceof SyntaxError && 'status' in err && err.status === 400 && 'body' in err;
@@ -29,12 +36,15 @@ function isMalformedJsonError(err: unknown): boolean {
 export function createApp(config: Config): Express {
   const app = express();
   const emailService = createEmailService(config);
+  const availabilityService = createAvailabilityService({ prisma });
   const branchService = createBranchService({ prisma });
   const clinicService = createClinicService({ prisma });
   const clinicSettingsService = createClinicSettingsService({ prisma });
   const doctorAssignmentService = createDoctorAssignmentService({ prisma });
   const doctorService = createDoctorService({ prisma });
   const serviceService = createServiceService({ prisma });
+  const slotHoldService = createSlotHoldService({ prisma });
+  const timeOffService = createTimeOffService({ prisma, emailService });
   const passwordResetService = createPasswordResetService({
     prisma,
     emailService,
@@ -59,12 +69,19 @@ export function createApp(config: Config): Express {
   app.use(cookieParser());
   app.use('/auth', createAuthRouter(config, passwordResetService));
   app.use('/clinic/branches', createClinicBranchRouter(config, branchService));
+  app.use('/clinic/closures', createClinicClosuresRouter(config, timeOffService));
   app.use('/clinic/doctors', createClinicDoctorRouter(config, doctorService));
   app.use('/clinic/doctors', createClinicDoctorAssignmentRouter(config, doctorAssignmentService));
+  app.use(
+    '/clinic/doctors',
+    createClinicScheduleRouter(config, availabilityService, timeOffService),
+  );
   app.use('/clinic/services', createClinicServiceRouter(config, serviceService));
   app.use('/clinic/settings', createClinicSettingsRouter(config, clinicSettingsService));
+  app.use('/doctor', createDoctorScheduleRouter(config, availabilityService, timeOffService));
   app.use('/invites', createInviteRouter(config, emailService));
   app.use('/platform/clinics', createPlatformClinicRouter(config, clinicService));
+  app.use('/public', createPublicSlotsRouter(slotHoldService));
   app.get('/health', (_req, res) => {
     const body: HealthResponse = healthResponseSchema.parse({
       status: 'ok',

@@ -32,7 +32,7 @@ function getSidebarNavLink(name: string) {
 }
 
 describe('WorkspaceShell role navigation', () => {
-  it('shows Overview, Branches, Services, Doctors, and Settings for clinic_admin and matches exact Overview route', () => {
+  it('shows Overview, Branches, Services, Doctors, Closures, and Settings for clinic_admin and matches exact Overview route', () => {
     mockPathname = '/clinic';
     renderShell({ status: 'authenticated', user: clinicAdmin });
 
@@ -43,11 +43,12 @@ describe('WorkspaceShell role navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Overview', 'Branches', 'Services', 'Doctors', 'Settings']);
+    ).toEqual(['Overview', 'Branches', 'Services', 'Doctors', 'Closures', 'Settings']);
     expect(getSidebarNavLink('Overview').getAttribute('href')).toBe('/clinic');
     expect(getSidebarNavLink('Branches').getAttribute('href')).toBe('/clinic/branches');
     expect(getSidebarNavLink('Services').getAttribute('href')).toBe('/clinic/services');
     expect(getSidebarNavLink('Doctors').getAttribute('href')).toBe('/clinic/doctors');
+    expect(getSidebarNavLink('Closures').getAttribute('href')).toBe('/clinic/closures');
     expect(getSidebarNavLink('Settings').getAttribute('href')).toBe('/clinic/settings');
     expect(getSidebarNavLink('Overview').getAttribute('aria-current')).toBe('page');
     expect(getSidebarNavLink('Services').getAttribute('aria-current')).toBeNull();
@@ -85,10 +86,11 @@ describe('WorkspaceShell role navigation', () => {
     expect(getSidebarNavLink('Branches').getAttribute('aria-current')).toBeNull();
     expect(getSidebarNavLink('Services').getAttribute('aria-current')).toBeNull();
     expect(getSidebarNavLink('Doctors').getAttribute('aria-current')).toBeNull();
+    expect(getSidebarNavLink('Closures').getAttribute('aria-current')).toBeNull();
     expect(getSidebarNavLink('Settings').getAttribute('aria-current')).toBeNull();
   });
 
-  it('shows Overview, Branches, Services, Doctors, and Settings in the mobile drawer for clinic_admin with Doctors active on /clinic/doctors', async () => {
+  it('shows all clinic_admin links in the mobile drawer with Doctors active on /clinic/doctors', async () => {
     const user = userEvent.setup();
     mockPathname = '/clinic/doctors';
     renderShell({ status: 'authenticated', user: clinicAdmin });
@@ -101,7 +103,7 @@ describe('WorkspaceShell role navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Overview', 'Branches', 'Services', 'Doctors', 'Settings']);
+    ).toEqual(['Overview', 'Branches', 'Services', 'Doctors', 'Closures', 'Settings']);
     expect(
       within(nav).getByRole('link', { name: 'Services' }).getAttribute('aria-current'),
     ).toBeNull();

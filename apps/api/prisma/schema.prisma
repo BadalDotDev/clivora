@@ -289,7 +289,7 @@ model Appointment {
   branchId        String            @map("branch_id") @db.Uuid
   doctorId        String            @map("doctor_id") @db.Uuid
   serviceId       String            @map("service_id") @db.Uuid
-  patientId       String            @map("patient_id") @db.Uuid
+  patientId       String?           @map("patient_id") @db.Uuid
   startsAt        DateTime          @map("starts_at") @db.Timestamptz(3)
   endsAt          DateTime          @map("ends_at") @db.Timestamptz(3)
   visitType       VisitType         @map("visit_type")
@@ -304,11 +304,11 @@ model Appointment {
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  clinic  Clinic  @relation(fields: [clinicId], references: [id])
-  branch  Branch  @relation(fields: [branchId, clinicId], references: [id, clinicId])
-  doctor  Doctor  @relation(fields: [doctorId, clinicId], references: [id, clinicId])
-  service Service @relation(fields: [serviceId, clinicId], references: [id, clinicId])
-  patient Patient @relation(fields: [patientId, clinicId], references: [id, clinicId])
+  clinic  Clinic   @relation(fields: [clinicId], references: [id])
+  branch  Branch   @relation(fields: [branchId, clinicId], references: [id, clinicId])
+  doctor  Doctor   @relation(fields: [doctorId, clinicId], references: [id, clinicId])
+  service Service  @relation(fields: [serviceId, clinicId], references: [id, clinicId])
+  patient Patient? @relation(fields: [patientId, clinicId], references: [id, clinicId])
 
   creator  User?     @relation("AppointmentCreator", fields: [createdBy], references: [id])
   payments Payment[]

@@ -36,6 +36,7 @@ describe('WorkspaceShell mobile drawer accessibility and lifecycle', () => {
     const branchesLink = dialog.getByRole('link', { name: 'Branches' });
     const servicesLink = dialog.getByRole('link', { name: 'Services' });
     const doctorsLink = dialog.getByRole('link', { name: 'Doctors' });
+    const closuresLink = dialog.getByRole('link', { name: 'Closures' });
     const settingsLink = dialog.getByRole('link', { name: 'Settings' });
     const signOutButton = dialog.getByRole('button', { name: 'Sign out' });
 
@@ -58,6 +59,9 @@ describe('WorkspaceShell mobile drawer accessibility and lifecycle', () => {
 
     await user.tab();
     expect(document.activeElement).toBe(doctorsLink);
+
+    await user.tab();
+    expect(document.activeElement).toBe(closuresLink);
 
     await user.tab();
     expect(document.activeElement).toBe(settingsLink);

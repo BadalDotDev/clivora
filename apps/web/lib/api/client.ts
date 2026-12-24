@@ -70,7 +70,12 @@ async function executeRequest<T>(
     const parsedError = apiErrorSchema.safeParse(responseBody);
 
     if (parsedError.success) {
-      throw new ApiError(response.status, parsedError.data.error, parsedError.data.details);
+      throw new ApiError(
+        response.status,
+        parsedError.data.error,
+        parsedError.data.details,
+        responseBody,
+      );
     }
 
     throw new ApiError(response.status, 'request_failed');
