@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.schema';
-import { paymentModeSchema } from './clinic.schema';
+import { clinicSlugSchema, paymentModeSchema } from './clinic.schema';
 import { publicHoldSchema } from './public-slots.schema';
 import { visitTypeSchema } from './service.schema';
 
 export const OTP_LENGTH = 6;
 export const OTP_TTL_MINUTES = 10;
 export const OTP_MAX_ATTEMPTS = 5;
+export const OTP_RESEND_COOLDOWN_SECONDS = 60;
 
 const HEX_TOKEN_64_REGEX = /^[a-f0-9]{64}$/;
 const OTP_CODE_REGEX = /^\d{6}$/;
@@ -75,6 +76,7 @@ export const publicHoldWithTokenResponseSchema = z
 
 export const requestBookingOtpSchema = z
   .object({
+    clinicSlug: clinicSlugSchema,
     holdId: z.string().uuid('Invalid hold ID.'),
     holdToken: holdTokenSchema,
     patient: guestPatientSchema,
@@ -90,6 +92,7 @@ export const requestBookingOtpResponseSchema = z
 
 export const verifyBookingOtpSchema = z
   .object({
+    clinicSlug: clinicSlugSchema,
     holdId: z.string().uuid('Invalid hold ID.'),
     holdToken: holdTokenSchema,
     email: emailSchema,
@@ -107,6 +110,7 @@ export const verifyBookingOtpResponseSchema = z
 
 export const confirmBookingSchema = z
   .object({
+    clinicSlug: clinicSlugSchema,
     holdId: z.string().uuid('Invalid hold ID.'),
     holdToken: holdTokenSchema,
     patient: guestPatientSchema,

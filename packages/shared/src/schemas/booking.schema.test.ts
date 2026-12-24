@@ -71,12 +71,21 @@ describe('booking schemas', () => {
     );
 
     expect(
+      requestBookingOtpSchema.safeParse({
+        clinicSlug: '  Sunrise-Health ',
+        holdId,
+        holdToken: validToken,
+        patient: validPatient,
+      }).success,
+    ).toBe(true);
+    expect(
       requestBookingOtpSchema.safeParse({ holdId, holdToken: validToken, patient: validPatient })
         .success,
-    ).toBe(true);
+    ).toBe(false);
 
     expect(
       verifyBookingOtpSchema.safeParse({
+        clinicSlug: 'sunrise-health',
         holdId,
         holdToken: validToken,
         email: 'Asha@Clivora.Test',
@@ -85,6 +94,7 @@ describe('booking schemas', () => {
     ).toBe(true);
     expect(
       verifyBookingOtpSchema.safeParse({
+        clinicSlug: 'sunrise-health',
         holdId,
         holdToken: validToken,
         email: 'asha@clivora.test',
@@ -94,11 +104,16 @@ describe('booking schemas', () => {
     ).toBe(false);
 
     expect(
-      confirmBookingSchema.safeParse({ holdId, holdToken: validToken, patient: validPatient })
-        .success,
+      confirmBookingSchema.safeParse({
+        clinicSlug: 'sunrise-health',
+        holdId,
+        holdToken: validToken,
+        patient: validPatient,
+      }).success,
     ).toBe(true);
     expect(
       confirmBookingSchema.safeParse({
+        clinicSlug: 'sunrise-health',
         holdId,
         holdToken: validToken,
         patient: validPatient,

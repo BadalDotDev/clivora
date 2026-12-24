@@ -1,5 +1,34 @@
+import { createHash } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { getClientRateLimitKey } from './login-rate-limit';
+
+export function getOtpEmailRateLimitKey(body: unknown): string {
+  if (typeof body !== 'object' || body === null) return 'invalid-email';
+  const patient = (body as Record<string, unknown>).patient;
+  if (typeof patient !== 'object' || patient === null) return 'invalid-email';
+  const rawEmail = (patient as Record<string, unknown>).email;
+  if (typeof rawEmail !== 'string') return 'invalid-email';
+  const normalized = rawEmail.trim().toLowerCase();
+  if (!normalized || normalized.length > 254 || !normalized.includes('@')) {
+    return 'invalid-email';
+  }
+  const digest = createHash('sha256').update(normalized).digest('hex');
+  return `otp-email:${digest}`;
+}
+
+export function createPublicOtpEmailRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    keyGenerator: (req) => getOtpEmailRateLimitKey(req.body),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many verification code requests. Please try again later.',
+    },
+  });
+}
 
 export function createPublicCatalogRateLimiter() {
   return rateLimit({
@@ -25,6 +54,48 @@ export function createPublicHoldReleaseRateLimiter() {
     message: {
       error: 'too_many_requests',
       message: 'Too many hold release attempts. Please try again later.',
+    },
+  });
+}
+
+export function createPublicOtpRequestRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many verification code requests. Please try again later.',
+    },
+  });
+}
+
+export function createPublicOtpVerifyRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many verification attempts. Please try again later.',
+    },
+  });
+}
+
+export function createPublicBookingConfirmRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 15,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many booking confirmation attempts. Please try again later.',
     },
   });
 }

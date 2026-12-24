@@ -308,9 +308,11 @@ model Appointment {
   // SQL-only CHECK constraint `appointments_otp_verification_pair` requires both fields
   // to be either NULL or populated together.
   otpVerifiedAt    DateTime?         @map("otp_verified_at") @db.Timestamptz(3)
-  otpVerifiedEmail String?           @map("otp_verified_email")
-  manageTokenHash  String?           @unique @map("manage_token_hash")
-  reason           String?
+  otpVerifiedEmail          String?           @map("otp_verified_email")
+  manageTokenHash           String?           @unique @map("manage_token_hash")
+  confirmationEmailSentAt   DateTime?         @map("confirmation_email_sent_at") @db.Timestamptz(3)
+  confirmationEmailAttempts Int               @default(0) @map("confirmation_email_attempts")
+  reason                    String?
   createdBy        String?           @map("created_by") @db.Uuid
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)

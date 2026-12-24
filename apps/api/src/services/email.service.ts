@@ -3,11 +3,17 @@ import type { Config } from '../config';
 const BREVO_EMAIL_API_URL = 'https://api.brevo.com/v3/smtp/email';
 const EMAIL_REQUEST_TIMEOUT_MS = 10_000;
 
+export type EmailAttachment = {
+  name: string;
+  contentBase64: string;
+};
+
 export type EmailMessage = {
   to: string;
   subject: string;
   text: string;
   html?: string;
+  attachments?: EmailAttachment[];
 };
 
 type EmailFetch = typeof fetch;
@@ -37,6 +43,7 @@ export function createEmailService(config: Config, injectedFetch?: EmailFetch) {
           subject: string;
           textContent: string;
           htmlContent?: string;
+          attachment?: Array<{ name: string; content: string }>;
         } = {
           sender: { email: from },
           to: [{ email: message.to }],
@@ -46,6 +53,13 @@ export function createEmailService(config: Config, injectedFetch?: EmailFetch) {
 
         if (message.html !== undefined) {
           payload.htmlContent = message.html;
+        }
+
+        if (message.attachments && message.attachments.length > 0) {
+          payload.attachment = message.attachments.map((file) => ({
+            name: file.name,
+            content: file.contentBase64,
+          }));
         }
 
         const controller = new AbortController();
