@@ -16,6 +16,7 @@ import { createClinicSettingsRouter } from './routes/clinic-settings.routes';
 import { createDoctorScheduleRouter } from './routes/doctor-schedule.routes';
 import { createInviteRouter } from './routes/invite.routes';
 import { createPlatformClinicRouter } from './routes/platform-clinic.routes';
+import { createPublicCatalogRouter } from './routes/public-catalog.routes';
 import { createPublicSlotsRouter } from './routes/public-slots.routes';
 import { createAvailabilityService } from './services/availability.service';
 import { createBranchService } from './services/branch.service';
@@ -25,6 +26,7 @@ import { createDoctorAssignmentService } from './services/doctor-assignment.serv
 import { createDoctorService } from './services/doctor.service';
 import { createEmailService } from './services/email.service';
 import { createPasswordResetService } from './services/password-reset.service';
+import { createPublicCatalogService } from './services/public-catalog.service';
 import { createServiceService } from './services/service.service';
 import { createSlotHoldService } from './services/slot-hold.service';
 import { createTimeOffService } from './services/time-off.service';
@@ -43,6 +45,7 @@ export function createApp(config: Config): Express {
   const doctorAssignmentService = createDoctorAssignmentService({ prisma });
   const doctorService = createDoctorService({ prisma });
   const serviceService = createServiceService({ prisma });
+  const publicCatalogService = createPublicCatalogService({ prisma });
   const slotHoldService = createSlotHoldService({ prisma });
   const timeOffService = createTimeOffService({ prisma, emailService });
   const passwordResetService = createPasswordResetService({
@@ -81,6 +84,7 @@ export function createApp(config: Config): Express {
   app.use('/doctor', createDoctorScheduleRouter(config, availabilityService, timeOffService));
   app.use('/invites', createInviteRouter(config, emailService));
   app.use('/platform/clinics', createPlatformClinicRouter(config, clinicService));
+  app.use('/public', createPublicCatalogRouter(publicCatalogService));
   app.use('/public', createPublicSlotsRouter(slotHoldService));
   app.get('/health', (_req, res) => {
     const body: HealthResponse = healthResponseSchema.parse({

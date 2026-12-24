@@ -40,6 +40,10 @@ enum PaymentStatus {
   failed
 }
 
+enum EmailOtpPurpose {
+  booking_verify
+}
+
 model Clinic {
   id                String      @id @default(uuid()) @db.Uuid
   name              String
@@ -63,6 +67,8 @@ model Clinic {
   timeOffs          TimeOff[]
   patients          Patient[]
   appointments      Appointment[]
+  payments          Payment[]
+  emailOtps         EmailOtp[]
   auditLogs         AuditLog[]
 
   @@map("clinics")
@@ -297,12 +303,17 @@ model Appointment {
   pricePaise      Int               @map("price_paise")
   paymentMode     PaymentMode       @map("payment_mode")
   paymentStatus   PaymentStatus     @default(pending) @map("payment_status")
-  holdExpiresAt   DateTime?         @map("hold_expires_at") @db.Timestamptz(3)
-  manageTokenHash String?           @unique @map("manage_token_hash")
-  reason          String?
-  createdBy       String?           @map("created_by") @db.Uuid
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  holdExpiresAt    DateTime?         @map("hold_expires_at") @db.Timestamptz(3)
+  holdTokenHash    String?           @unique @map("hold_token_hash")
+  // SQL-only CHECK constraint `appointments_otp_verification_pair` requires both fields
+  // to be either NULL or populated together.
+  otpVerifiedAt    DateTime?         @map("otp_verified_at") @db.Timestamptz(3)
+  otpVerifiedEmail String?           @map("otp_verified_email")
+  manageTokenHash  String?           @unique @map("manage_token_hash")
+  reason           String?
+  createdBy        String?           @map("created_by") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   clinic  Clinic   @relation(fields: [clinicId], references: [id])
   branch  Branch   @relation(fields: [branchId, clinicId], references: [id, clinicId])
@@ -310,9 +321,11 @@ model Appointment {
   service Service  @relation(fields: [serviceId, clinicId], references: [id, clinicId])
   patient Patient? @relation(fields: [patientId, clinicId], references: [id, clinicId])
 
-  creator  User?     @relation("AppointmentCreator", fields: [createdBy], references: [id])
-  payments Payment[]
+  creator   User?      @relation("AppointmentCreator", fields: [createdBy], references: [id])
+  payments  Payment[]
+  emailOtps EmailOtp[]
 
+  @@unique([id, clinicId])
   @@index([clinicId, startsAt])
   @@index([clinicId, status])
   @@index([doctorId, startsAt, endsAt])
@@ -321,32 +334,64 @@ model Appointment {
 
 model Payment {
   id                String        @id @default(uuid()) @db.Uuid
+  clinicId          String        @map("clinic_id") @db.Uuid
   appointmentId     String        @map("appointment_id") @db.Uuid
   provider          String
   providerOrderId   String?       @map("provider_order_id")
   providerPaymentId String?       @map("provider_payment_id")
+  currency          String        @default("INR")
   amountPaise       Int           @map("amount_paise")
   status            PaymentStatus @default(pending)
   refundedPaise     Int           @default(0) @map("refunded_paise")
+  paidAt            DateTime?     @map("paid_at") @db.Timestamptz(3)
+  failedAt          DateTime?     @map("failed_at") @db.Timestamptz(3)
+  failureReason     String?       @map("failure_reason")
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  clinic      Clinic      @relation(fields: [clinicId], references: [id])
+  appointment Appointment @relation(fields: [appointmentId, clinicId], references: [id, clinicId])
 
+  @@unique([provider, providerOrderId])
+  @@unique([provider, providerPaymentId])
+  @@index([clinicId, status])
   @@index([appointmentId])
   @@map("payments")
 }
 
-model EmailOtp {
-  id        String    @id @default(uuid()) @db.Uuid
-  email     String
-  codeHash  String    @map("code_hash")
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
-  attempts  Int       @default(0)
-  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+model PaymentWebhookEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  provider    String
+  eventId     String    @map("event_id")
+  eventType   String    @map("event_type")
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
 
+  @@unique([provider, eventId])
+  @@index([provider, eventType])
+  @@index([receivedAt])
+  @@map("payment_webhook_events")
+}
+
+model EmailOtp {
+  id            String          @id @default(uuid()) @db.Uuid
+  clinicId      String          @map("clinic_id") @db.Uuid
+  appointmentId String          @map("appointment_id") @db.Uuid
+  email         String
+  purpose       EmailOtpPurpose @default(booking_verify)
+  codeHash      String          @map("code_hash")
+  expiresAt     DateTime        @map("expires_at") @db.Timestamptz(3)
+  attempts      Int             @default(0)
+  usedAt        DateTime?       @map("used_at") @db.Timestamptz(3)
+  revokedAt     DateTime?       @map("revoked_at") @db.Timestamptz(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  clinic      Clinic      @relation(fields: [clinicId], references: [id])
+  appointment Appointment @relation(fields: [appointmentId, clinicId], references: [id, clinicId])
+
+  @@index([clinicId, appointmentId])
   @@index([email, expiresAt])
+  @@index([expiresAt])
   @@map("email_otps")
 }
 

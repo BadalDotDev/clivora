@@ -103,4 +103,59 @@ describe('loadConfig', () => {
       from: 'noreply@clivora.com',
     });
   });
+
+  it('validates optional OTP_SECRET and rejects short or whitespace-only secrets', () => {
+    expect(loadConfig(validEnv).otpSecret).toBeUndefined();
+
+    const otpSecret = 'otp-hmac-secret-that-is-at-least-32-chars';
+    expect(loadConfig({ ...validEnv, OTP_SECRET: otpSecret }).otpSecret).toBe(otpSecret);
+
+    for (const badSecret of ['too-short', ' '.repeat(32), `  ${'a'.repeat(30)}  `]) {
+      expect(() => loadConfig({ ...validEnv, OTP_SECRET: badSecret })).toThrow(
+        /Invalid environment/,
+      );
+    }
+  });
+
+  it('validates Razorpay test-mode pairing, trims key ID, and rejects live/malformed keys', () => {
+    expect(loadConfig(validEnv).razorpay).toEqual({
+      keyId: undefined,
+      keySecret: undefined,
+      webhookSecret: undefined,
+    });
+
+    expect(
+      loadConfig({
+        ...validEnv,
+        RAZORPAY_KEY_ID: '  rzp_test_123456  ',
+        RAZORPAY_KEY_SECRET: 'test-key-secret',
+        RAZORPAY_WEBHOOK_SECRET: 'test-webhook-secret',
+      }).razorpay,
+    ).toEqual({
+      keyId: 'rzp_test_123456',
+      keySecret: 'test-key-secret',
+      webhookSecret: 'test-webhook-secret',
+    });
+
+    expect(() => loadConfig({ ...validEnv, RAZORPAY_KEY_ID: 'rzp_test_123456' })).toThrow(
+      /Invalid environment/,
+    );
+
+    for (const badKey of [
+      'rzp_live_123456',
+      'RZP_LIVE_123456',
+      '  rzp_live_123456  ',
+      'rzp_test_',
+      'not_a_key',
+    ]) {
+      expect(() =>
+        loadConfig({
+          ...validEnv,
+          RAZORPAY_KEY_ID: badKey,
+          RAZORPAY_KEY_SECRET: 'secret',
+          RAZORPAY_WEBHOOK_SECRET: 'webhook-secret',
+        }),
+      ).toThrow(/Invalid environment/);
+    }
+  });
 });
