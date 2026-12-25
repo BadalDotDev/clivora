@@ -1,14 +1,17 @@
-import { MIN_ONLINE_PAYMENT_PAISE, razorpayTestKeyIdSchema } from '@clivora/shared';
+import { MIN_ONLINE_PAYMENT_PAISE } from '@clivora/shared';
 import { z } from 'zod';
+import {
+  executeRazorpayJsonRequest,
+  RazorpayConfigurationError,
+  resolveRazorpayCredentials,
+  type RazorpayClientConfig,
+} from './razorpay-http';
 
-const RAZORPAY_ORDERS_URL = 'https://api.razorpay.com/v1/orders';
-const RAZORPAY_REQUEST_TIMEOUT_MS = 10_000;
+export { RazorpayConfigurationError, type RazorpayClientConfig };
+
+const RAZORPAY_API_BASE_URL = 'https://api.razorpay.com/v1';
 const MAX_RECEIPT_LENGTH = 40;
-
-export type RazorpayClientConfig = {
-  keyId: string | undefined;
-  keySecret: string | undefined;
-};
+const PAYMENT_ID_REGEX = /^[A-Za-z0-9_]{1,128}$/;
 
 export type CreateRazorpayOrderInput = {
   amountPaise: number;
@@ -23,6 +26,14 @@ export type CreatedRazorpayOrder = {
   keyId: string;
 };
 
+export type FetchedRazorpayPayment = {
+  id: string;
+  orderId: string;
+  amountPaise: number;
+  currency: 'INR';
+  status: string;
+};
+
 const razorpayOrderResponseSchema = z.object({
   id: z.string().min(1).max(128),
   amount: z.number().int().min(MIN_ONLINE_PAYMENT_PAISE),
@@ -30,18 +41,13 @@ const razorpayOrderResponseSchema = z.object({
   status: z.string().min(1).max(64),
 });
 
-function createNamedError(name: string, message: string): Error {
-  const error = new Error(message);
-  error.name = name;
-  return error;
-}
-
-export class RazorpayConfigurationError extends Error {
-  constructor() {
-    super('Razorpay test-mode payment integration is not configured.');
-    this.name = 'RazorpayConfigurationError';
-  }
-}
+const razorpayPaymentResponseSchema = z.object({
+  id: z.string().regex(PAYMENT_ID_REGEX),
+  order_id: z.string().min(1).max(128),
+  amount: z.number().int().min(0),
+  currency: z.literal('INR'),
+  status: z.string().min(1).max(64),
+});
 
 export class RazorpayInvalidAmountError extends Error {
   constructor() {
@@ -57,9 +63,16 @@ export class RazorpayInvalidReceiptError extends Error {
   }
 }
 
-export class RazorpayInvalidResponseError extends Error {
+export class RazorpayInvalidPaymentIdError extends Error {
   constructor() {
-    super('Razorpay returned an invalid order response.');
+    super('Payment ID must be 1 to 128 alphanumeric or underscore characters.');
+    this.name = 'RazorpayInvalidPaymentIdError';
+  }
+}
+
+export class RazorpayInvalidResponseError extends Error {
+  constructor(message = 'Razorpay returned an invalid order response.') {
+    super(message);
     this.name = 'RazorpayInvalidResponseError';
   }
 }
@@ -68,18 +81,9 @@ export function createRazorpayClient(
   config: RazorpayClientConfig,
   injectedFetch: typeof fetch = fetch,
 ) {
-  function resolveCredentials(): { keyId: string; keySecret: string } {
-    const parsedKey = razorpayTestKeyIdSchema.safeParse(config.keyId);
-    const keySecret = config.keySecret?.trim();
-    if (!parsedKey.success || !keySecret) {
-      throw new RazorpayConfigurationError();
-    }
-    return { keyId: parsedKey.data, keySecret };
-  }
-
   return {
     async createOrder(input: CreateRazorpayOrderInput): Promise<CreatedRazorpayOrder> {
-      const { keyId, keySecret } = resolveCredentials();
+      const credentials = resolveRazorpayCredentials(config);
       if (!Number.isInteger(input.amountPaise) || input.amountPaise < MIN_ONLINE_PAYMENT_PAISE) {
         throw new RazorpayInvalidAmountError();
       }
@@ -88,52 +92,16 @@ export function createRazorpayClient(
         throw new RazorpayInvalidReceiptError();
       }
 
-      const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`, 'utf8').toString('base64')}`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), RAZORPAY_REQUEST_TIMEOUT_MS);
-
-      let body: unknown;
-      try {
-        const response = await injectedFetch(RAZORPAY_ORDERS_URL, {
+      const body = await executeRazorpayJsonRequest(
+        credentials,
+        {
+          url: `${RAZORPAY_API_BASE_URL}/orders`,
           method: 'POST',
-          headers: {
-            accept: 'application/json',
-            'content-type': 'application/json',
-            authorization: authHeader,
-          },
-          body: JSON.stringify({ amount: input.amountPaise, currency: 'INR', receipt }),
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw createNamedError(
-            'RazorpayHttpError',
-            `Razorpay order request failed with status ${response.status}.`,
-          );
-        }
-
-        try {
-          body = await response.json();
-        } catch (parseError) {
-          if (parseError instanceof Error && parseError.name === 'AbortError') {
-            throw parseError;
-          }
-          body = null;
-        }
-      } catch (error) {
-        if (error instanceof Error && error.name === 'RazorpayHttpError') {
-          throw error;
-        }
-        if (error instanceof Error && error.name === 'AbortError') {
-          throw createNamedError('RazorpayTimeoutError', 'Razorpay order request timed out.');
-        }
-        throw createNamedError(
-          'RazorpayNetworkError',
-          'Razorpay order request failed due to a network error.',
-        );
-      } finally {
-        clearTimeout(timeoutId);
-      }
+          operation: 'order',
+          body: { amount: input.amountPaise, currency: 'INR', receipt },
+        },
+        injectedFetch,
+      );
 
       const parsed = razorpayOrderResponseSchema.safeParse(body);
       if (!parsed.success || parsed.data.amount !== input.amountPaise) {
@@ -145,7 +113,38 @@ export function createRazorpayClient(
         amountPaise: parsed.data.amount,
         currency: 'INR',
         status: parsed.data.status,
-        keyId,
+        keyId: credentials.keyId,
+      };
+    },
+
+    async fetchPayment(paymentId: string): Promise<FetchedRazorpayPayment> {
+      const credentials = resolveRazorpayCredentials(config);
+      const normalizedId = paymentId.trim();
+      if (!PAYMENT_ID_REGEX.test(normalizedId)) {
+        throw new RazorpayInvalidPaymentIdError();
+      }
+
+      const body = await executeRazorpayJsonRequest(
+        credentials,
+        {
+          url: `${RAZORPAY_API_BASE_URL}/payments/${encodeURIComponent(normalizedId)}`,
+          method: 'GET',
+          operation: 'payment',
+        },
+        injectedFetch,
+      );
+
+      const parsed = razorpayPaymentResponseSchema.safeParse(body);
+      if (!parsed.success || parsed.data.id !== normalizedId) {
+        throw new RazorpayInvalidResponseError('Razorpay returned an invalid payment response.');
+      }
+
+      return {
+        id: parsed.data.id,
+        orderId: parsed.data.order_id,
+        amountPaise: parsed.data.amount,
+        currency: 'INR',
+        status: parsed.data.status,
       };
     },
   };

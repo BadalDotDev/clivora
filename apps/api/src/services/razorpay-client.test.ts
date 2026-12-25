@@ -17,19 +17,17 @@ afterEach(() => {
 describe('createRazorpayClient', () => {
   it('creates an INR test-mode order using Basic auth, trims receipt, and validates response', async () => {
     const receipt40 = 'r'.repeat(40);
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            id: 'order_test_001',
-            amount: 50000,
-            currency: 'INR',
-            status: 'created',
-          }),
-          { status: 200 },
-        ),
-      );
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: 'order_test_001',
+          amount: 50000,
+          currency: 'INR',
+          status: 'created',
+        }),
+        { status: 200 },
+      ),
+    );
     const client = createRazorpayClient({ keyId: `  ${keyId}  `, keySecret }, fetchMock);
     const order = await client.createOrder({ amountPaise: 50000, receipt: `  ${receipt40}  ` });
 
