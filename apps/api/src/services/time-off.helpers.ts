@@ -29,7 +29,7 @@ export const TIME_OFF_SELECT = {
 
 export type RefundRequestInput = {
   clinicId: string;
-  actorUserId: string;
+  actorUserId: string | null;
   appointmentId: string;
   paymentId: string;
   amountPaise: number;
@@ -49,6 +49,23 @@ export type RefundBoundary = {
 
 export const defaultRefundBoundary: RefundBoundary = {
   async recordRefundRequired(tx, input) {
+    // Concurrency contract: callers MUST hold `clinics FOR UPDATE` (closures) or
+    // `clinics FOR SHARE` + `doctors FOR UPDATE` (doctor-scoped operations) using
+    // global lock order: clinic -> doctor -> payment. Future webhook, refund, and
+    // background payment writers must follow the same lock discipline.
+    // findFirst() -> create() is NOT independently concurrency-safe; DB-enforced
+    // deduplication (partial unique index or refund table) is deferred to Phase 4C.
+    const existing = await tx.auditLog.findFirst({
+      where: {
+        clinicId: input.clinicId,
+        action: 'appointment.refund_required',
+        entity: 'payment',
+        entityId: input.paymentId,
+      },
+      select: { id: true },
+    });
+    if (existing) return;
+
     await tx.auditLog.create({
       data: {
         clinicId: input.clinicId,
