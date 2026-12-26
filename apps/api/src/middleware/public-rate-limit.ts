@@ -99,3 +99,31 @@ export function createPublicBookingConfirmRateLimiter() {
     },
   });
 }
+
+export function createPublicPaymentOrderRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 15,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many payment order requests. Please try again later.',
+    },
+  });
+}
+
+export function createPublicPaymentVerifyRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many payment verification attempts. Please try again later.',
+    },
+  });
+}

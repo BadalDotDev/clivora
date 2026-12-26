@@ -1,0 +1,37 @@
+import type { VisitType } from '@clivora/shared';
+
+export type PublicSlotsKeyParams = {
+  clinicSlug: string;
+  branchId: string;
+  doctorId: string;
+  serviceId?: string | null;
+  visitType?: VisitType | null;
+};
+
+function normalizeSlug(slug: string): string {
+  return slug.trim().toLowerCase();
+}
+
+/**
+ * Stable, serializable TanStack Query keys for public guest booking data.
+ * Never include hold/manage tokens, OTP codes, patient PII, emails, phones,
+ * payment signatures, or secrets.
+ */
+export const bookingKeys = {
+  all: ['public', 'booking'] as const,
+  clinics: () => [...bookingKeys.all, 'clinics'] as const,
+  clinic: (clinicSlug: string) =>
+    [...bookingKeys.all, 'clinic', normalizeSlug(clinicSlug)] as const,
+  slotsAll: (clinicSlug: string) =>
+    [...bookingKeys.all, 'slots', normalizeSlug(clinicSlug)] as const,
+  slots: (params: PublicSlotsKeyParams) =>
+    [
+      ...bookingKeys.slotsAll(params.clinicSlug),
+      {
+        branchId: params.branchId,
+        doctorId: params.doctorId,
+        serviceId: params.serviceId ?? null,
+        visitType: params.visitType ?? null,
+      },
+    ] as const,
+};
