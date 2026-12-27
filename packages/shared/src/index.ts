@@ -5,6 +5,7 @@ export * from './schemas/auth.schema';
 export * from './schemas/api-error.schema';
 export * from './schemas/availability.schema';
 export * from './schemas/booking.schema';
+export * from './schemas/booking-manage.schema';
 export * from './schemas/booking-payment.schema';
 export * from './schemas/branch.schema';
 export * from './schemas/clinic.schema';
