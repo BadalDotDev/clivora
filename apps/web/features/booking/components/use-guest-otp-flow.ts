@@ -18,6 +18,7 @@ type UseGuestOtpFlowParams = {
   isHoldExpired: boolean;
   onHoldCleared: (reason: 'expired' | 'released') => void;
   onVerified: (patient: GuestPatientInput, verifiedAt: string) => void;
+  onVerificationCleared?: () => void;
 };
 
 export function useGuestOtpFlow({
@@ -26,9 +27,15 @@ export function useGuestOtpFlow({
   isHoldExpired,
   onHoldCleared,
   onVerified,
+  onVerificationCleared,
 }: UseGuestOtpFlowParams) {
   const holdId = activeHold.hold.id;
-  const state = useGuestOtpState({ holdId, isHoldExpired, onHoldCleared });
+  const state = useGuestOtpState({
+    holdId,
+    isHoldExpired,
+    onHoldCleared,
+    onVerificationCleared,
+  });
   const { mutateAsync: mutateRequestOtp, isPending: isRequesting } = useRequestBookingOtpMutation();
   const { mutateAsync: mutateVerifyOtp, isPending: isVerifying } = useVerifyBookingOtpMutation();
   const isRequestingRef = useRef(false);
@@ -52,18 +59,18 @@ export function useGuestOtpFlow({
     async (patient: GuestPatientInput) => {
       const cooldownBlocked =
         otpState.sentAt !== null && lastSentEmail === patient.email && !resendCountdown.isExpired;
-      if (
+      const isLocked =
         isHoldExpired ||
         cooldownBlocked ||
         isRequestingRef.current ||
+        isVerifyingRef.current ||
         isRequesting ||
-        isVerifying
-      ) {
-        return;
-      }
+        isVerifying;
+      if (isLocked) return;
       isRequestingRef.current = true;
       const reqEpoch = ++epochRef.current;
       setOtpState((prev) => ({ ...prev, verifiedEmail: null }));
+      onVerificationCleared?.();
       setMaxAttemptsExceeded(false);
       setErrorMessage(null);
       try {
@@ -93,6 +100,7 @@ export function useGuestOtpFlow({
       isVerifying,
       lastSentEmail,
       mutateRequestOtp,
+      onVerificationCleared,
       otpState.sentAt,
       resendCountdown.isExpired,
       setErrorMessage,
@@ -113,7 +121,8 @@ export function useGuestOtpFlow({
 
   const handleVerifyOtp = useCallback(
     async (code: string) => {
-      if (isHoldExpired || isVerifyingRef.current || isVerifying || isRequesting) return;
+      const refBusy = isVerifyingRef.current || isRequestingRef.current;
+      if (isHoldExpired || refBusy || isVerifying || isRequesting) return;
       const parsedPatient = guestPatientSchema.safeParse(draft);
       const parsedCode = otpCodeSchema.safeParse(code);
       if (!parsedPatient.success || !parsedCode.success) {

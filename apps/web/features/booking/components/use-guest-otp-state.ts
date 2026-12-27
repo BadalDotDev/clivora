@@ -15,8 +15,9 @@ export function useGuestOtpState(params: {
   holdId: string;
   isHoldExpired: boolean;
   onHoldCleared: (reason: 'expired' | 'released') => void;
+  onVerificationCleared?: () => void;
 }) {
-  const { holdId, isHoldExpired, onHoldCleared } = params;
+  const { holdId, isHoldExpired, onHoldCleared, onVerificationCleared } = params;
   const [draft, setDraft] = useState<GuestDetailsDraft>(EMPTY_GUEST_DRAFT);
   const [otpState, setOtpState] = useState<BookingOtpState>(EMPTY_OTP_STATE);
   const [lastSentEmail, setLastSentEmail] = useState<string | null>(null);
@@ -83,8 +84,9 @@ export function useGuestOtpState(params: {
       if (!changed) return;
       epochRef.current += 1;
       resetOtpState();
+      onVerificationCleared?.();
     },
-    [draft.email, resetOtpState],
+    [draft.email, onVerificationCleared, resetOtpState],
   );
 
   return {
