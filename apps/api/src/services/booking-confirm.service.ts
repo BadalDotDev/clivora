@@ -21,7 +21,12 @@ import {
   PaymentRequiredError,
 } from './booking.errors';
 import type { EmailMessage } from './email.service';
-import { generateHoldToken, hashHoldToken, verifyHoldTokenHash } from './hold-token';
+import {
+  computeManageTokenExpiresAt,
+  generateHoldToken,
+  hashHoldToken,
+  verifyHoldTokenHash,
+} from './hold-token';
 import { PublicResourceNotFoundError } from './slot-hold.serialization';
 
 type BookingConfirmServiceDependencies = {
@@ -116,6 +121,7 @@ export function createBookingConfirmService({
             holdExpiresAt: null,
             paymentStatus: 'due_at_clinic',
             manageTokenHash,
+            manageTokenExpiresAt: computeManageTokenExpiresAt(appt.endsAt),
             confirmationEmailSentAt: null,
           },
         });

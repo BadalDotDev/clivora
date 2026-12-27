@@ -16,12 +16,14 @@ import { createClinicSettingsRouter } from './routes/clinic-settings.routes';
 import { createDoctorScheduleRouter } from './routes/doctor-schedule.routes';
 import { createInviteRouter } from './routes/invite.routes';
 import { createPlatformClinicRouter } from './routes/platform-clinic.routes';
+import { createPublicBookingManageRouter } from './routes/public-booking-manage.routes';
 import { createPublicBookingPaymentsRouter } from './routes/public-booking-payments.routes';
 import { createPublicBookingsRouter } from './routes/public-bookings.routes';
 import { createPublicCatalogRouter } from './routes/public-catalog.routes';
 import { createPublicSlotsRouter } from './routes/public-slots.routes';
 import { createAvailabilityService } from './services/availability.service';
 import { createBookingConfirmService } from './services/booking-confirm.service';
+import { createBookingManageService } from './services/booking-manage.service';
 import { createBookingOtpService } from './services/booking-otp.service';
 import { createBranchService } from './services/branch.service';
 import { createClinicService } from './services/clinic.service';
@@ -59,6 +61,7 @@ export function createApp(config: Config): Express {
     otpSecret: config.otpSecret,
   });
   const bookingConfirmService = createBookingConfirmService({ prisma, emailService });
+  const bookingManageService = createBookingManageService({ prisma });
   const razorpayClient = createRazorpayClient(config.razorpay);
   const paymentOrderService = createPaymentOrderService({
     prisma,
@@ -112,6 +115,7 @@ export function createApp(config: Config): Express {
   app.use('/public', createPublicCatalogRouter(publicCatalogService));
   app.use('/public', createPublicSlotsRouter(slotHoldService));
   app.use('/public/bookings', createPublicBookingsRouter(bookingOtpService, bookingConfirmService));
+  app.use('/public/bookings', createPublicBookingManageRouter(bookingManageService));
   app.use(
     '/public/bookings',
     createPublicBookingPaymentsRouter(paymentOrderService, paymentVerifyService),

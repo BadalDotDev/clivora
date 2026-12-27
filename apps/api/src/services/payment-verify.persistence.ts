@@ -2,7 +2,12 @@ import { MIN_ONLINE_PAYMENT_PAISE } from '@clivora/shared';
 import type { Prisma } from '../../generated/prisma/client';
 import { lockClinicAndDoctorByIds } from './booking-hold.helpers';
 import { HoldNotActiveError } from './booking.errors';
-import { generateHoldToken, hashHoldToken, verifyHoldTokenHash } from './hold-token';
+import {
+  computeManageTokenExpiresAt,
+  generateHoldToken,
+  hashHoldToken,
+  verifyHoldTokenHash,
+} from './hold-token';
 import { RAZORPAY_PROVIDER } from './payment-order.helpers';
 import { PaymentOrderMismatchError, PaymentVerificationMismatchError } from './payment.errors';
 
@@ -138,6 +143,7 @@ export async function markPaymentAndConfirmAppointment(
       paymentStatus: 'paid',
       holdExpiresAt: null,
       manageTokenHash: hashHoldToken(manageToken),
+      manageTokenExpiresAt: computeManageTokenExpiresAt(params.appt.endsAt),
       confirmationEmailSentAt: null,
     },
   });

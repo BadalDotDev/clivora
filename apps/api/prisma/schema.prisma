@@ -310,6 +310,7 @@ model Appointment {
   otpVerifiedAt    DateTime?         @map("otp_verified_at") @db.Timestamptz(3)
   otpVerifiedEmail          String?           @map("otp_verified_email")
   manageTokenHash           String?           @unique @map("manage_token_hash")
+  manageTokenExpiresAt      DateTime?         @map("manage_token_expires_at") @db.Timestamptz(3)
   confirmationEmailSentAt   DateTime?         @map("confirmation_email_sent_at") @db.Timestamptz(3)
   confirmationEmailAttempts Int               @default(0) @map("confirmation_email_attempts")
   reason                    String?
