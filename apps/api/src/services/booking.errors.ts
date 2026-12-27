@@ -67,3 +67,31 @@ export class PaymentRequiredError extends Error {
     this.name = 'PaymentRequiredError';
   }
 }
+
+export class BookingAlreadyCancelledError extends Error {
+  constructor() {
+    super('This appointment has already been cancelled.');
+    this.name = 'BookingAlreadyCancelledError';
+  }
+}
+
+export class BookingNotCancellableError extends Error {
+  constructor() {
+    super('This appointment cannot be cancelled.');
+    this.name = 'BookingNotCancellableError';
+  }
+}
+
+export class CancellationWindowClosedError extends Error {
+  constructor() {
+    super('The cancellation window for this appointment has passed.');
+    this.name = 'CancellationWindowClosedError';
+  }
+}
+
+export class PaidPaymentRecordMissingError extends Error {
+  constructor() {
+    super('Paid appointment is missing its corresponding paid payment record.');
+    this.name = 'PaidPaymentRecordMissingError';
+  }
+}

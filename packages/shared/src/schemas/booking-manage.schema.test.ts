@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cancelManagedBookingResponseSchema,
+  cancelManagedBookingSchema,
   lookupManagedBookingResponseSchema,
   lookupManagedBookingSchema,
 } from './booking-manage.schema';
@@ -101,6 +103,56 @@ describe('booking-manage schemas', () => {
           clinicId: '110e8400-e29b-41d4-a716-446655440000',
         },
       }).success,
+    ).toBe(false);
+  });
+
+  it('validates cancellation request and response schemas strictly', () => {
+    expect(
+      cancelManagedBookingSchema.parse({
+        clinicSlug: '  Sunrise-Health  ',
+        manageToken: validToken,
+        reason: '  Travel conflict  ',
+      }),
+    ).toEqual({
+      clinicSlug: 'sunrise-health',
+      manageToken: validToken,
+      reason: 'Travel conflict',
+    });
+    expect(
+      cancelManagedBookingSchema.safeParse({
+        clinicSlug: 'sunrise-health',
+        manageToken: validToken,
+        reason: '   ',
+      }).success,
+    ).toBe(false);
+    expect(
+      cancelManagedBookingSchema.safeParse({
+        clinicSlug: 'sunrise-health',
+        manageToken: validToken,
+        reason: 'x'.repeat(301),
+      }).success,
+    ).toBe(false);
+    expect(
+      cancelManagedBookingSchema.safeParse({
+        clinicSlug: 'sunrise-health',
+        manageToken: validToken,
+        refundStatus: 'refunded',
+      }).success,
+    ).toBe(false);
+
+    const cancelled = {
+      appointment: { ...validResponse.appointment, status: 'cancelled' as const },
+      refundRequired: false,
+    };
+    expect(cancelManagedBookingResponseSchema.safeParse(cancelled).success).toBe(true);
+    expect(
+      cancelManagedBookingResponseSchema.safeParse({
+        ...cancelled,
+        appointment: { ...validResponse.appointment, status: 'confirmed' as const },
+      }).success,
+    ).toBe(false);
+    expect(
+      cancelManagedBookingResponseSchema.safeParse({ ...cancelled, refunded: true }).success,
     ).toBe(false);
   });
 });
