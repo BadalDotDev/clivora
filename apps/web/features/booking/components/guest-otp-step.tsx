@@ -15,6 +15,7 @@ export type GuestOtpStepProps = {
   onBack: () => void;
   onHoldCleared: (reason: 'expired' | 'released') => void;
   onVerified: (patient: GuestPatientInput, verifiedAt: string) => void;
+  onVerificationCleared?: () => void;
 };
 
 /**
@@ -29,6 +30,7 @@ export function GuestOtpStep({
   onBack,
   onHoldCleared,
   onVerified,
+  onVerificationCleared,
 }: GuestOtpStepProps) {
   const flow = useGuestOtpFlow({
     clinicSlug: clinic.slug,
@@ -36,6 +38,7 @@ export function GuestOtpStep({
     isHoldExpired,
     onHoldCleared,
     onVerified,
+    onVerificationCleared,
   });
 
   const submitLabel = flow.isInResendCooldown

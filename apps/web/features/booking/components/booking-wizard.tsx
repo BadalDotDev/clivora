@@ -2,31 +2,26 @@
 
 import type { PublicClinicDetail } from '@clivora/shared';
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { usePublicClinicQuery } from '../hooks/use-public-booking-queries';
 import { getBookingErrorMessage } from '../services/booking-errors';
 import { getPaymentModeLabel } from '../utils/booking-selection.utils';
-import type { ActiveBookingHold, VisibleBookingStep } from '../utils/booking-wizard.types';
+import { BookingConfirmationView } from './booking-confirmation-view';
 import { BookingStepper } from './booking-stepper';
-import { BookingWizardHoldSummary } from './booking-wizard-hold-summary';
+import { toVisibleBookingStep, useBookingWizardState } from './booking-wizard-state';
 import {
   BOOKING_BACK_LINK_CLASS,
   BookingWizardError,
   BookingWizardLoading,
   BookingWizardUnavailable,
 } from './booking-wizard-status';
+import { ConfirmBookingStep } from './confirm-booking-step';
+import { GuestOtpStep } from './guest-otp-step';
 import { SlotHoldStep } from './slot-hold-step';
 
 export type BookingWizardProps = {
   clinicSlug: string;
-};
-
-type WizardStepState = {
-  clinicSlug: string;
-  step: Exclude<VisibleBookingStep, 'confirm'>;
-  activeHold: ActiveBookingHold | null;
 };
 
 function isClinicBookable(clinic: PublicClinicDetail): boolean {
@@ -36,46 +31,13 @@ function isClinicBookable(clinic: PublicClinicDetail): boolean {
 export function BookingWizard({ clinicSlug }: BookingWizardProps) {
   const normalizedSlug = clinicSlug.trim().toLowerCase();
   const clinicQuery = usePublicClinicQuery(normalizedSlug);
-  const [state, setState] = useState<WizardStepState>({
-    clinicSlug: normalizedSlug,
-    step: 'select',
-    activeHold: null,
-  });
-
-  const activeHold = state.clinicSlug === normalizedSlug ? state.activeHold : null;
-  const currentStep =
-    state.clinicSlug === normalizedSlug && state.step === 'verify' && activeHold !== null
-      ? 'verify'
-      : 'select';
-
-  const handleHoldCreated = useCallback(
-    (created: ActiveBookingHold) => {
-      setState({ clinicSlug: normalizedSlug, step: 'verify', activeHold: created });
-    },
-    [normalizedSlug],
-  );
-
-  const handleHoldCleared = useCallback(() => {
-    setState({ clinicSlug: normalizedSlug, step: 'select', activeHold: null });
-  }, [normalizedSlug]);
-
-  const handleContinueToVerify = useCallback(() => {
-    setState((prev) =>
-      prev.clinicSlug === normalizedSlug && prev.activeHold ? { ...prev, step: 'verify' } : prev,
-    );
-  }, [normalizedSlug]);
-
-  const handleBackToSelect = useCallback(() => {
-    setState((prev) => (prev.clinicSlug === normalizedSlug ? { ...prev, step: 'select' } : prev));
-  }, [normalizedSlug]);
+  const wizard = useBookingWizardState(normalizedSlug);
 
   const clinic = clinicQuery.data?.clinic;
   const hasLoaded = clinic !== undefined;
   const isRefreshing = clinicQuery.isFetching;
 
-  if (clinicQuery.isPending) {
-    return <BookingWizardLoading />;
-  }
+  if (clinicQuery.isPending) return <BookingWizardLoading />;
 
   if (clinicQuery.isError && !hasLoaded) {
     return (
@@ -97,6 +59,10 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
     );
   }
 
+  if (wizard.currentStep === 'done' && wizard.outcome) {
+    return <BookingConfirmationView clinic={clinic} outcome={wizard.outcome} />;
+  }
+
   return (
     <div className="space-y-6 rounded-lg border border-border bg-surface p-5 shadow-sm sm:p-6">
       <header className="space-y-3 border-b border-border pb-4">
@@ -114,7 +80,7 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
             Back to clinics
           </Link>
         </div>
-        <BookingStepper currentStep={currentStep} />
+        <BookingStepper currentStep={toVisibleBookingStep(wizard.currentStep)} />
       </header>
 
       {clinicQuery.isError && hasLoaded && (
@@ -133,25 +99,48 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
           </Button>
         </Alert>
       )}
+      {wizard.notice && <Alert variant="warning">{wizard.notice}</Alert>}
 
       <SlotHoldStep
+        key={`${normalizedSlug}:${wizard.holdResetKey}`}
         clinic={clinic}
-        showSelectionUi={currentStep === 'select'}
-        onHoldCreated={handleHoldCreated}
-        onHoldCleared={handleHoldCleared}
+        showSelectionUi={wizard.currentStep === 'select'}
+        onHoldCreated={wizard.handleHoldCreated}
+        onHoldCleared={wizard.handleHoldCleared}
       />
 
-      {currentStep === 'select' && activeHold && (
+      {wizard.currentStep === 'select' && wizard.activeHold && (
         <div className="flex justify-end border-t border-border pt-4">
-          <Button onClick={handleContinueToVerify}>Continue to verification</Button>
+          <Button onClick={() => wizard.goToStep('verify')}>Continue to verification</Button>
         </div>
       )}
 
-      {currentStep === 'verify' && activeHold && (
-        <BookingWizardHoldSummary
+      {wizard.activeHold && (
+        <div className={wizard.currentStep === 'verify' ? 'space-y-4' : 'hidden'}>
+          <GuestOtpStep
+            clinic={clinic}
+            activeHold={wizard.activeHold}
+            onBack={() => wizard.goToStep('select')}
+            onHoldCleared={wizard.handleExternalHoldCleared}
+            onVerified={wizard.handleOtpVerified}
+            onVerificationCleared={wizard.handleVerificationCleared}
+          />
+          {wizard.verifiedPatient && (
+            <div className="flex justify-end border-t border-border pt-4">
+              <Button onClick={() => wizard.goToStep('confirm')}>Continue to confirmation</Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {wizard.currentStep === 'confirm' && wizard.activeHold && wizard.verifiedPatient && (
+        <ConfirmBookingStep
           clinic={clinic}
-          hold={activeHold.hold}
-          onBack={handleBackToSelect}
+          activeHold={wizard.activeHold}
+          patient={wizard.verifiedPatient}
+          onBack={() => wizard.goToStep('verify')}
+          onHoldCleared={wizard.handleExternalHoldCleared}
+          onConfirmed={wizard.handleConfirmed}
         />
       )}
     </div>
