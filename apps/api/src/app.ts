@@ -22,6 +22,7 @@ import { createPublicBookingsRouter } from './routes/public-bookings.routes';
 import { createPublicCatalogRouter } from './routes/public-catalog.routes';
 import { createPublicSlotsRouter } from './routes/public-slots.routes';
 import { createAvailabilityService } from './services/availability.service';
+import { createBookingCancelService } from './services/booking-cancel.service';
 import { createBookingConfirmService } from './services/booking-confirm.service';
 import { createBookingManageService } from './services/booking-manage.service';
 import { createBookingOtpService } from './services/booking-otp.service';
@@ -62,6 +63,7 @@ export function createApp(config: Config): Express {
   });
   const bookingConfirmService = createBookingConfirmService({ prisma, emailService });
   const bookingManageService = createBookingManageService({ prisma });
+  const bookingCancelService = createBookingCancelService({ prisma });
   const razorpayClient = createRazorpayClient(config.razorpay);
   const paymentOrderService = createPaymentOrderService({
     prisma,
@@ -115,7 +117,13 @@ export function createApp(config: Config): Express {
   app.use('/public', createPublicCatalogRouter(publicCatalogService));
   app.use('/public', createPublicSlotsRouter(slotHoldService));
   app.use('/public/bookings', createPublicBookingsRouter(bookingOtpService, bookingConfirmService));
-  app.use('/public/bookings', createPublicBookingManageRouter(bookingManageService));
+  app.use(
+    '/public/bookings',
+    createPublicBookingManageRouter({
+      lookupBookingByManageToken: bookingManageService.lookupBookingByManageToken,
+      cancelBookingByManageToken: bookingCancelService.cancelBookingByManageToken,
+    }),
+  );
   app.use(
     '/public/bookings',
     createPublicBookingPaymentsRouter(paymentOrderService, paymentVerifyService),

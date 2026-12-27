@@ -42,13 +42,17 @@ const validResponse = {
 };
 
 const mockLookup = vi.fn();
+const mockCancel = vi.fn();
 
 function createTestApp() {
   const app = express();
   app.use(express.json());
   app.use(
     '/public/bookings',
-    createPublicBookingManageRouter({ lookupBookingByManageToken: mockLookup }),
+    createPublicBookingManageRouter({
+      lookupBookingByManageToken: mockLookup,
+      cancelBookingByManageToken: mockCancel,
+    }),
   );
   app.use(
     (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -84,8 +84,43 @@ export const lookupManagedBookingResponseSchema = z
   })
   .strict();
 
+/**
+ * Request body for POST /public/bookings/manage/cancel.
+ * Accepts the raw management token strictly in the JSON body (never URL/query params).
+ */
+export const cancelManagedBookingSchema = z
+  .object({
+    clinicSlug: clinicSlugSchema,
+    manageToken: manageTokenSchema,
+    reason: z
+      .string()
+      .trim()
+      .min(1, 'Reason must not be empty.')
+      .max(300, 'Reason must not exceed 300 characters.')
+      .optional(),
+  })
+  .strict();
+
+/**
+ * Response for POST /public/bookings/manage/cancel.
+ * `refundRequired: true` indicates a paid online payment was flagged for refund review;
+ * it never implies that a refund has already been executed.
+ */
+export const cancelManagedBookingResponseSchema = z
+  .object({
+    appointment: managedBookingDetailsSchema
+      .extend({
+        status: z.literal('cancelled'),
+      })
+      .strict(),
+    refundRequired: z.boolean(),
+  })
+  .strict();
+
 export type ManageableAppointmentStatus = z.infer<typeof manageableAppointmentStatusSchema>;
 export type AppointmentPaymentStatus = z.infer<typeof appointmentPaymentStatusSchema>;
 export type LookupManagedBookingInput = z.infer<typeof lookupManagedBookingSchema>;
+export type CancelManagedBookingInput = z.infer<typeof cancelManagedBookingSchema>;
 export type ManagedBookingDetails = z.infer<typeof managedBookingDetailsSchema>;
 export type LookupManagedBookingResponse = z.infer<typeof lookupManagedBookingResponseSchema>;
+export type CancelManagedBookingResponse = z.infer<typeof cancelManagedBookingResponseSchema>;

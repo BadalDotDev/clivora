@@ -141,3 +141,17 @@ export function createPublicBookingManageRateLimiter() {
     },
   });
 }
+
+export function createPublicBookingCancelRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many appointment cancellation attempts. Please try again later.',
+    },
+  });
+}
