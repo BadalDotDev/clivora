@@ -288,13 +288,11 @@ describe('createBookingCancelService', () => {
   });
 
   it('aborts cleanly without audit or refund entry when concurrent cancellation wins the conditional update', async () => {
-    m.apptFindUnique
-      .mockResolvedValueOnce(makeAppt())
-      .mockResolvedValueOnce({
-        status: 'cancelled',
-        manageTokenHash: validHash,
-        manageTokenExpiresAt,
-      });
+    m.apptFindUnique.mockResolvedValueOnce(makeAppt()).mockResolvedValueOnce({
+      status: 'cancelled',
+      manageTokenHash: validHash,
+      manageTokenExpiresAt,
+    });
     m.apptUpdateMany.mockResolvedValueOnce({ count: 0 });
     await expect(
       makeService().cancelBookingByManageToken({
