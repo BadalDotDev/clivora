@@ -43,6 +43,8 @@ const validResponse = {
 
 const mockLookup = vi.fn();
 const mockCancel = vi.fn();
+const mockRescheduleSlots = vi.fn();
+const mockReschedule = vi.fn();
 
 function createTestApp() {
   const app = express();
@@ -52,6 +54,8 @@ function createTestApp() {
     createPublicBookingManageRouter({
       lookupBookingByManageToken: mockLookup,
       cancelBookingByManageToken: mockCancel,
+      listRescheduleSlots: mockRescheduleSlots,
+      rescheduleBookingByManageToken: mockReschedule,
     }),
   );
   app.use(

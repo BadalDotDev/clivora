@@ -155,3 +155,31 @@ export function createPublicBookingCancelRateLimiter() {
     },
   });
 }
+
+export function createPublicBookingRescheduleSlotsRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many reschedule slot requests. Please try again later.',
+    },
+  });
+}
+
+export function createPublicBookingRescheduleRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    keyGenerator: (req) => getClientRateLimitKey(req.get('cf-connecting-ip')),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many appointment reschedule attempts. Please try again later.',
+    },
+  });
+}
