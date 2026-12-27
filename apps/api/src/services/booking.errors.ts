@@ -95,3 +95,24 @@ export class PaidPaymentRecordMissingError extends Error {
     this.name = 'PaidPaymentRecordMissingError';
   }
 }
+
+export class BookingNotReschedulableError extends Error {
+  constructor() {
+    super('This appointment cannot be rescheduled.');
+    this.name = 'BookingNotReschedulableError';
+  }
+}
+
+export class RescheduleWindowClosedError extends Error {
+  constructor() {
+    super('The rescheduling window for this appointment has passed.');
+    this.name = 'RescheduleWindowClosedError';
+  }
+}
+
+export class RescheduleConflictError extends Error {
+  constructor() {
+    super('This appointment was updated by another request. Please refresh and try again.');
+    this.name = 'RescheduleConflictError';
+  }
+}

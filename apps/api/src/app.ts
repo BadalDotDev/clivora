@@ -26,6 +26,7 @@ import { createBookingCancelService } from './services/booking-cancel.service';
 import { createBookingConfirmService } from './services/booking-confirm.service';
 import { createBookingManageService } from './services/booking-manage.service';
 import { createBookingOtpService } from './services/booking-otp.service';
+import { createBookingRescheduleService } from './services/booking-reschedule.service';
 import { createBranchService } from './services/branch.service';
 import { createClinicService } from './services/clinic.service';
 import { createClinicSettingsService } from './services/clinic-settings.service';
@@ -64,6 +65,7 @@ export function createApp(config: Config): Express {
   const bookingConfirmService = createBookingConfirmService({ prisma, emailService });
   const bookingManageService = createBookingManageService({ prisma });
   const bookingCancelService = createBookingCancelService({ prisma });
+  const bookingRescheduleService = createBookingRescheduleService({ prisma });
   const razorpayClient = createRazorpayClient(config.razorpay);
   const paymentOrderService = createPaymentOrderService({
     prisma,
@@ -122,6 +124,8 @@ export function createApp(config: Config): Express {
     createPublicBookingManageRouter({
       lookupBookingByManageToken: bookingManageService.lookupBookingByManageToken,
       cancelBookingByManageToken: bookingCancelService.cancelBookingByManageToken,
+      listRescheduleSlots: bookingRescheduleService.listRescheduleSlots,
+      rescheduleBookingByManageToken: bookingRescheduleService.rescheduleBookingByManageToken,
     }),
   );
   app.use(

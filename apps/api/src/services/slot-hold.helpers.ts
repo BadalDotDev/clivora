@@ -144,6 +144,7 @@ export async function loadSlotGenerationData(
   doctorId: string,
   branchId: string,
   now: Date,
+  options?: { excludeAppointmentId?: string },
 ) {
   const [rules, timeOffs, appointments] = await Promise.all([
     tx.availabilityRule.findMany({
@@ -160,6 +161,7 @@ export async function loadSlotGenerationData(
       where: {
         clinicId,
         doctorId,
+        ...(options?.excludeAppointmentId ? { id: { not: options.excludeAppointmentId } } : {}),
         OR: [{ status: 'confirmed' }, { status: 'held', holdExpiresAt: { gt: now } }],
       },
       select: { startsAt: true, endsAt: true, status: true, holdExpiresAt: true },
