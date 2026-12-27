@@ -9,6 +9,7 @@ import { useConfirmPayAtClinicMutation } from '../hooks/use-booking-mutations';
 import { getBookingErrorMessage } from '../services/booking-errors';
 import type { ActiveBookingHold, BookingOutcome } from '../utils/booking-wizard.types';
 import { AppointmentDetailsList } from './appointment-details-list';
+import { OnlinePaymentPanel } from './online-payment-panel';
 
 export type ConfirmBookingStepProps = {
   clinic: PublicClinicDetail;
@@ -18,12 +19,13 @@ export type ConfirmBookingStepProps = {
   onBack: () => void;
   onHoldCleared: (reason: 'expired' | 'released') => void;
   onConfirmed: (outcome: BookingOutcome) => void;
+  onBusyChange?: (busy: boolean) => void;
 };
 
 /**
- * Final review and explicit confirmation step for pay-at-clinic bookings.
- * Defers `online_test` holds to the future Batch 5E checkout flow without calling
- * the pay-at-clinic confirmation endpoint. Keeps tokens strictly in ephemeral state.
+ * Final review and explicit confirmation step for pay-at-clinic and online test bookings.
+ * Dispatches `online_test` holds to `OnlinePaymentPanel` without calling the pay-at-clinic
+ * confirmation endpoint. Keeps tokens strictly in ephemeral state.
  */
 export function ConfirmBookingStep({
   clinic,
@@ -33,6 +35,7 @@ export function ConfirmBookingStep({
   onBack,
   onHoldCleared,
   onConfirmed,
+  onBusyChange,
 }: ConfirmBookingStepProps) {
   const { mutateAsync: mutateConfirm, isPending: isConfirming } = useConfirmPayAtClinicMutation();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -139,27 +142,32 @@ export function ConfirmBookingStep({
       </div>
 
       {isPayAtClinic ? (
-        <Alert variant="info">
-          <strong>Pay at clinic:</strong> No online charge is taken now. Payment is due at the
-          clinic when you arrive for your appointment.
-        </Alert>
+        <>
+          <Alert variant="info">
+            <strong>Pay at clinic:</strong> No online charge is taken now. Payment is due at the
+            clinic when you arrive for your appointment.
+          </Alert>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <Button variant="outline" disabled={isConfirming} onClick={onBack}>
+              Back to verification
+            </Button>
+            <Button disabled={!canConfirm} onClick={() => void handleConfirm()}>
+              {isConfirming ? 'Confirming booking…' : 'Confirm booking'}
+            </Button>
+          </div>
+        </>
       ) : (
-        <Alert variant="info">
-          <strong>Online test payment required:</strong> This clinic uses online test-mode payment.
-          Online checkout is not available in this confirmation step yet.
-        </Alert>
+        <OnlinePaymentPanel
+          clinic={clinic}
+          activeHold={activeHold}
+          patient={patient}
+          isHoldExpired={isHoldExpired}
+          onBack={onBack}
+          onHoldCleared={onHoldCleared}
+          onConfirmed={onConfirmed}
+          onBusyChange={onBusyChange}
+        />
       )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <Button variant="outline" disabled={isConfirming} onClick={onBack}>
-          Back to verification
-        </Button>
-        {isPayAtClinic && (
-          <Button disabled={!canConfirm} onClick={() => void handleConfirm()}>
-            {isConfirming ? 'Confirming booking…' : 'Confirm booking'}
-          </Button>
-        )}
-      </div>
     </section>
   );
 }

@@ -69,7 +69,8 @@ describe('ConfirmBookingStep guards', () => {
       ),
     );
 
-    expect(screen.getByText(/Online test payment required/i)).toBeTruthy();
+    expect(screen.getByText(/Online test payment \(Razorpay test mode\)/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pay & confirm' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Confirm booking' })).toBeNull();
     expect(confirmMock).not.toHaveBeenCalled();
   });

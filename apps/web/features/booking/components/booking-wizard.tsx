@@ -2,6 +2,7 @@
 
 import type { PublicClinicDetail } from '@clivora/shared';
 import Link from 'next/link';
+import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { usePublicClinicQuery } from '../hooks/use-public-booking-queries';
@@ -32,6 +33,9 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
   const normalizedSlug = clinicSlug.trim().toLowerCase();
   const clinicQuery = usePublicClinicQuery(normalizedSlug);
   const wizard = useBookingWizardState(normalizedSlug);
+  const [isPaymentBusy, setIsPaymentBusy] = useState(false);
+  const paymentLockActive =
+    isPaymentBusy && wizard.currentStep === 'confirm' && wizard.activeHold !== null;
 
   const clinic = clinicQuery.data?.clinic;
   const hasLoaded = clinic !== undefined;
@@ -105,6 +109,7 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
         key={`${normalizedSlug}:${wizard.holdResetKey}`}
         clinic={clinic}
         showSelectionUi={wizard.currentStep === 'select'}
+        disabled={paymentLockActive}
         onHoldCreated={wizard.handleHoldCreated}
         onHoldCleared={wizard.handleHoldCleared}
       />
@@ -141,6 +146,7 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
           onBack={() => wizard.goToStep('verify')}
           onHoldCleared={wizard.handleExternalHoldCleared}
           onConfirmed={wizard.handleConfirmed}
+          onBusyChange={setIsPaymentBusy}
         />
       )}
     </div>
