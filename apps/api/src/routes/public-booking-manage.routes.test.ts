@@ -83,13 +83,11 @@ describe('POST /public/bookings/manage/lookup', () => {
   });
 
   it('rejects malformed body, extra fields, and token passed only via query string', async () => {
-    const extraRes = await request(app)
-      .post('/public/bookings/manage/lookup')
-      .send({
-        clinicSlug: 'sunrise-health',
-        manageToken: validToken,
-        bookingReference: '770E8400',
-      });
+    const extraRes = await request(app).post('/public/bookings/manage/lookup').send({
+      clinicSlug: 'sunrise-health',
+      manageToken: validToken,
+      bookingReference: '770E8400',
+    });
     expect(extraRes.status).toBe(400);
     expect(extraRes.body.error).toBe('validation_error');
 
