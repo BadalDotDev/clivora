@@ -61,6 +61,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   'appointment.cancelled_by_time_off': 'Cancelled due to clinic closure or leave',
   'appointment.completed_by_clinic_admin': 'Marked completed by clinic admin',
   'appointment.marked_no_show_by_clinic_admin': 'Marked no-show by clinic admin',
+  'appointment.completed_by_doctor': 'Marked completed by doctor',
+  'appointment.marked_no_show_by_doctor': 'Marked no-show by doctor',
   'appointment.rescheduled_by_patient': 'Rescheduled by patient',
 };
 

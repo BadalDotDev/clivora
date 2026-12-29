@@ -14,6 +14,7 @@ import { createClinicDoctorRouter } from './routes/clinic-doctor.routes';
 import { createClinicScheduleRouter } from './routes/clinic-schedule.routes';
 import { createClinicServiceRouter } from './routes/clinic-service.routes';
 import { createClinicSettingsRouter } from './routes/clinic-settings.routes';
+import { createDoctorAppointmentsRouter } from './routes/doctor-appointments.routes';
 import { createDoctorScheduleRouter } from './routes/doctor-schedule.routes';
 import { createInviteRouter } from './routes/invite.routes';
 import { createPlatformClinicRouter } from './routes/platform-clinic.routes';
@@ -33,6 +34,7 @@ import { createClinicAppointmentsActionsService } from './services/clinic-appoin
 import { createClinicAppointmentsService } from './services/clinic-appointments.service';
 import { createClinicService } from './services/clinic.service';
 import { createClinicSettingsService } from './services/clinic-settings.service';
+import { createDoctorAppointmentsService } from './services/doctor-appointments.service';
 import { createDoctorAssignmentService } from './services/doctor-assignment.service';
 import { createDoctorService } from './services/doctor.service';
 import { createEmailService } from './services/email.service';
@@ -61,6 +63,7 @@ export function createApp(config: Config): Express {
   });
   const clinicService = createClinicService({ prisma });
   const clinicSettingsService = createClinicSettingsService({ prisma });
+  const doctorAppointmentsService = createDoctorAppointmentsService({ prisma });
   const doctorAssignmentService = createDoctorAssignmentService({ prisma });
   const doctorService = createDoctorService({ prisma });
   const serviceService = createServiceService({ prisma });
@@ -129,6 +132,7 @@ export function createApp(config: Config): Express {
   );
   app.use('/clinic/services', createClinicServiceRouter(config, serviceService));
   app.use('/clinic/settings', createClinicSettingsRouter(config, clinicSettingsService));
+  app.use('/doctor', createDoctorAppointmentsRouter(config, doctorAppointmentsService));
   app.use('/doctor', createDoctorScheduleRouter(config, availabilityService, timeOffService));
   app.use('/invites', createInviteRouter(config, emailService));
   app.use('/platform/clinics', createPlatformClinicRouter(config, clinicService));
