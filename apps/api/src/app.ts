@@ -23,6 +23,7 @@ import { createPublicBookingPaymentsRouter } from './routes/public-booking-payme
 import { createPublicBookingsRouter } from './routes/public-bookings.routes';
 import { createPublicCatalogRouter } from './routes/public-catalog.routes';
 import { createPublicSlotsRouter } from './routes/public-slots.routes';
+import { mountRazorpayWebhookRoute } from './routes/razorpay-webhook.routes';
 import { createAvailabilityService } from './services/availability.service';
 import { createBookingCancelService } from './services/booking-cancel.service';
 import { createBookingConfirmService } from './services/booking-confirm.service';
@@ -41,6 +42,7 @@ import { createEmailService } from './services/email.service';
 import { createPasswordResetService } from './services/password-reset.service';
 import { createPaymentOrderService } from './services/payment-order.service';
 import { createPaymentVerifyService } from './services/payment-verify.service';
+import { createPaymentWebhookService } from './services/payment-webhook.service';
 import { createPublicCatalogService } from './services/public-catalog.service';
 import { createRazorpayClient } from './services/razorpay-client';
 import { createServiceService } from './services/service.service';
@@ -89,6 +91,11 @@ export function createApp(config: Config): Express {
     razorpayConfig: config.razorpay,
     razorpayClient,
   });
+  const paymentWebhookService = createPaymentWebhookService({
+    prisma,
+    emailService,
+    razorpayConfig: config.razorpay,
+  });
   const slotHoldService = createSlotHoldService({ prisma });
   const timeOffService = createTimeOffService({ prisma, emailService });
   const passwordResetService = createPasswordResetService({
@@ -111,6 +118,7 @@ export function createApp(config: Config): Express {
       credentials: true,
     }),
   );
+  mountRazorpayWebhookRoute(app, paymentWebhookService);
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use('/auth', createAuthRouter(config, passwordResetService));

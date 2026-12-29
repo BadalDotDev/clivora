@@ -180,7 +180,15 @@ describe.skipIf(!testDatabaseUrl)('payment verification PostgreSQL integration',
     await expect(service.verifyAndConfirmPayment(input)).rejects.toBeInstanceOf(HoldExpiredError);
 
     const appt = await fx.prisma.appointment.findUniqueOrThrow({ where: { id: hold.id } });
+    const latePayment = await fx.prisma.payment.findFirstOrThrow({
+      where: { clinicId: fx.clinicId, providerOrderId: orderId },
+    });
     expect(appt).toMatchObject({ status: 'expired', paymentStatus: 'pending' });
+    expect(latePayment).toMatchObject({
+      status: 'pending',
+      providerPaymentId: payId,
+      paidAt: expiredAt,
+    });
     expect(await countAudit('appointment.refund_required')).toBe(1);
   });
 });

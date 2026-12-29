@@ -108,7 +108,7 @@ export async function runVerifyPhase1(
     if (appt.status === 'confirmed') {
       return { kind: 'error' as const, error: 'already_confirmed' as const };
     }
-    if (payment.status !== 'pending') {
+    if (payment.status !== 'pending' && payment.status !== 'failed') {
       return { kind: 'error' as const, error: 'not_active' as const };
     }
     return { kind: 'fetch' as const, paymentId: payment.id, amountPaise: payment.amountPaise };

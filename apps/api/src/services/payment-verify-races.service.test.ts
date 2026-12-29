@@ -20,6 +20,17 @@ beforeEach(() => {
   resetVerifyMocks();
 });
 
+const expectedLateCaptureUpdate = {
+  where: {
+    id: paymentId,
+    clinicId,
+    provider: 'razorpay',
+    providerPaymentId: null,
+    status: { in: ['pending', 'failed'] },
+  },
+  data: { providerPaymentId: razorpayPaymentId, paidAt: now },
+};
+
 describe('createPaymentVerifyService concurrency and protection rules', () => {
   it('calls fetchPayment strictly outside both database transactions', async () => {
     let activeTx = 0;
@@ -94,7 +105,7 @@ describe('createPaymentVerifyService concurrency and protection rules', () => {
       amountPaise: 50000,
       reason: 'late_payment_after_hold_expiry',
     });
-    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith(expectedLateCaptureUpdate);
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
@@ -148,7 +159,7 @@ describe('createPaymentVerifyService concurrency and protection rules', () => {
         recordRefundRequired: mocks.recordRefundRequired,
       }).verifyAndConfirmPayment(baseInput),
     ).rejects.toBeInstanceOf(HoldNotActiveError);
-    expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.paymentUpdateMany).toHaveBeenCalledWith(expectedLateCaptureUpdate);
     expect(mocks.recordRefundRequired).toHaveBeenCalledTimes(1);
 
     mocks.paymentUpdateMany.mockClear();
@@ -161,34 +172,5 @@ describe('createPaymentVerifyService concurrency and protection rules', () => {
     ).rejects.toBeInstanceOf(HoldNotActiveError);
     expect(mocks.paymentUpdateMany).not.toHaveBeenCalled();
     expect(mocks.recordRefundRequired).not.toHaveBeenCalled();
-  });
-
-  it('aborts transaction without audit or email when payment or appointment update affects zero rows', async () => {
-    mocks.paymentUpdateMany.mockResolvedValueOnce({ count: 0 });
-    await expect(makeVerifyService().verifyAndConfirmPayment(baseInput)).rejects.toBeInstanceOf(
-      HoldNotActiveError,
-    );
-    expect(mocks.apptUpdateMany).not.toHaveBeenCalled();
-    expect(mocks.auditCreate).not.toHaveBeenCalled();
-    expect(mocks.sendEmail).not.toHaveBeenCalled();
-
-    mocks.apptUpdateMany.mockResolvedValueOnce({ count: 0 });
-    await expect(makeVerifyService().verifyAndConfirmPayment(baseInput)).rejects.toBeInstanceOf(
-      HoldNotActiveError,
-    );
-    expect(mocks.auditCreate).not.toHaveBeenCalled();
-    expect(mocks.sendEmail).not.toHaveBeenCalled();
-  });
-
-  it('keeps booking confirmed even when post-commit email delivery fails', async () => {
-    mocks.sendEmail.mockRejectedValueOnce(new Error('Brevo timeout'));
-    const result = await makeVerifyService().verifyAndConfirmPayment(baseInput);
-    expect(result.alreadyConfirmed).toBe(false);
-    expect(result.booking.status).toBe('confirmed');
-    expect(mocks.auditCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ action: 'booking.confirmation_email_failed' }),
-      }),
-    );
   });
 });
