@@ -36,6 +36,7 @@ export const WORKSPACE_CONFIG: Record<UserRole, WorkspaceMeta> = {
     workspaceLabel: 'Doctor',
     navItems: [
       { label: 'Overview', href: ROLE_HOME_PATHS.doctor, exact: true },
+      { label: 'Appointments', href: `${ROLE_HOME_PATHS.doctor}/appointments` },
       { label: 'Availability', href: `${ROLE_HOME_PATHS.doctor}/availability` },
       { label: 'Time off', href: `${ROLE_HOME_PATHS.doctor}/time-off` },
     ],

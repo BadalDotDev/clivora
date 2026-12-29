@@ -10,14 +10,16 @@ import { isAppointmentStarted } from '../utils/appointment-display.utils';
 type AppointmentActionControlsProps = {
   appointment: ClinicAppointmentDetail;
   isBusy: boolean;
+  allowCancel?: boolean;
   onComplete: () => void;
   onNoShow: () => void;
-  onCancel: (reason?: string) => void;
+  onCancel?: (reason?: string) => void;
 };
 
 export function AppointmentActionControls({
   appointment,
   isBusy,
+  allowCancel = true,
   onComplete,
   onNoShow,
   onCancel,
@@ -43,7 +45,7 @@ export function AppointmentActionControls({
       return;
     }
     setReasonError(null);
-    onCancel(trimmed || undefined);
+    onCancel?.(trimmed || undefined);
     setConfirmingCancel(false);
     setReason('');
   }
@@ -69,7 +71,7 @@ export function AppointmentActionControls({
             </Button>
           </>
         )}
-        {!confirmingCancel && (
+        {allowCancel && !confirmingCancel && (
           <Button
             type="button"
             size="sm"
@@ -88,7 +90,7 @@ export function AppointmentActionControls({
         </p>
       )}
 
-      {confirmingCancel && (
+      {allowCancel && confirmingCancel && (
         <div className="space-y-3 rounded-md border border-danger/30 bg-danger-subtle/50 p-3.5">
           <p className="text-sm font-medium text-text-primary">
             Confirm cancellation for booking {appointment.bookingReference}?

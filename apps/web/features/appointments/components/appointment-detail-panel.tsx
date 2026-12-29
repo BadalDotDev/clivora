@@ -24,10 +24,11 @@ type AppointmentDetailPanelProps = {
   isError: boolean;
   error: unknown;
   isBusy: boolean;
+  allowCancel?: boolean;
   onClose: () => void;
   onComplete: () => void;
   onNoShow: () => void;
-  onCancel: (reason?: string) => void;
+  onCancel?: (reason?: string) => void;
 };
 
 export function AppointmentDetailPanel({
@@ -37,6 +38,7 @@ export function AppointmentDetailPanel({
   isError,
   error,
   isBusy,
+  allowCancel = true,
   onClose,
   onComplete,
   onNoShow,
@@ -126,6 +128,7 @@ export function AppointmentDetailPanel({
             key={appointment.id}
             appointment={appointment}
             isBusy={isBusy}
+            allowCancel={allowCancel}
             onComplete={onComplete}
             onNoShow={onNoShow}
             onCancel={onCancel}
