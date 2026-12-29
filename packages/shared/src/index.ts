@@ -9,6 +9,7 @@ export * from './schemas/booking-manage.schema';
 export * from './schemas/booking-payment.schema';
 export * from './schemas/booking-reschedule.schema';
 export * from './schemas/branch.schema';
+export * from './schemas/clinic-appointments.schema';
 export * from './schemas/clinic.schema';
 export * from './schemas/doctor.schema';
 export * from './schemas/invite.schema';

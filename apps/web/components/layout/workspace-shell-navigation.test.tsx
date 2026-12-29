@@ -32,7 +32,7 @@ function getSidebarNavLink(name: string) {
 }
 
 describe('WorkspaceShell role navigation', () => {
-  it('shows Overview, Branches, Services, Doctors, Closures, and Settings for clinic_admin and matches exact Overview route', () => {
+  it('shows clinic_admin nav items including Appointments and matches exact Overview route', () => {
     mockPathname = '/clinic';
     renderShell({ status: 'authenticated', user: clinicAdmin });
 
@@ -43,8 +43,17 @@ describe('WorkspaceShell role navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Overview', 'Branches', 'Services', 'Doctors', 'Closures', 'Settings']);
+    ).toEqual([
+      'Overview',
+      'Appointments',
+      'Branches',
+      'Services',
+      'Doctors',
+      'Closures',
+      'Settings',
+    ]);
     expect(getSidebarNavLink('Overview').getAttribute('href')).toBe('/clinic');
+    expect(getSidebarNavLink('Appointments').getAttribute('href')).toBe('/clinic/appointments');
     expect(getSidebarNavLink('Branches').getAttribute('href')).toBe('/clinic/branches');
     expect(getSidebarNavLink('Services').getAttribute('href')).toBe('/clinic/services');
     expect(getSidebarNavLink('Doctors').getAttribute('href')).toBe('/clinic/doctors');
@@ -103,7 +112,15 @@ describe('WorkspaceShell role navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Overview', 'Branches', 'Services', 'Doctors', 'Closures', 'Settings']);
+    ).toEqual([
+      'Overview',
+      'Appointments',
+      'Branches',
+      'Services',
+      'Doctors',
+      'Closures',
+      'Settings',
+    ]);
     expect(
       within(nav).getByRole('link', { name: 'Services' }).getAttribute('aria-current'),
     ).toBeNull();

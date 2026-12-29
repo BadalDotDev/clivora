@@ -36,7 +36,12 @@ type DoctorJobBase = {
 
 export type DoctorNotificationEmailJob =
   | (DoctorJobBase & { event: 'confirmed'; startsAt: Date })
-  | (DoctorJobBase & { event: 'cancelled'; startsAt: Date; refundRequired: boolean })
+  | (DoctorJobBase & {
+      event: 'cancelled';
+      startsAt: Date;
+      refundRequired: boolean;
+      cancelledBy?: 'patient' | 'clinic';
+    })
   | (DoctorJobBase & { event: 'rescheduled'; previousStartsAt: Date; newStartsAt: Date });
 
 type DoctorSource = {
@@ -94,6 +99,7 @@ export function buildCancelledDoctorJob(
     doctor: DoctorSource;
   },
   refundRequired: boolean,
+  cancelledBy?: 'patient' | 'clinic',
 ): DoctorNotificationEmailJob {
   return {
     event: 'cancelled',
@@ -108,6 +114,7 @@ export function buildCancelledDoctorJob(
     startsAt: appt.startsAt,
     paymentStatus: appt.paymentStatus,
     refundRequired,
+    ...(cancelledBy ? { cancelledBy } : {}),
     recipient: toDoctorRecipient(appt.doctor),
   };
 }

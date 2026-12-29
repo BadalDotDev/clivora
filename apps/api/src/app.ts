@@ -6,6 +6,7 @@ import type { Config } from './config';
 import { prisma } from './lib/prisma';
 import { createAuthRouter } from './routes/auth.routes';
 import cookieParser from 'cookie-parser';
+import { createClinicAppointmentsRouter } from './routes/clinic-appointments.routes';
 import { createClinicBranchRouter } from './routes/clinic-branch.routes';
 import { createClinicClosuresRouter } from './routes/clinic-closures.routes';
 import { createClinicDoctorAssignmentRouter } from './routes/clinic-doctor-assignment.routes';
@@ -28,6 +29,8 @@ import { createBookingManageService } from './services/booking-manage.service';
 import { createBookingOtpService } from './services/booking-otp.service';
 import { createBookingRescheduleService } from './services/booking-reschedule.service';
 import { createBranchService } from './services/branch.service';
+import { createClinicAppointmentsActionsService } from './services/clinic-appointments-actions.service';
+import { createClinicAppointmentsService } from './services/clinic-appointments.service';
 import { createClinicService } from './services/clinic.service';
 import { createClinicSettingsService } from './services/clinic-settings.service';
 import { createDoctorAssignmentService } from './services/doctor-assignment.service';
@@ -51,6 +54,11 @@ export function createApp(config: Config): Express {
   const emailService = createEmailService(config);
   const availabilityService = createAvailabilityService({ prisma });
   const branchService = createBranchService({ prisma });
+  const clinicAppointmentsService = createClinicAppointmentsService({ prisma });
+  const clinicAppointmentsActionsService = createClinicAppointmentsActionsService({
+    prisma,
+    emailService,
+  });
   const clinicService = createClinicService({ prisma });
   const clinicSettingsService = createClinicSettingsService({ prisma });
   const doctorAssignmentService = createDoctorAssignmentService({ prisma });
@@ -103,6 +111,14 @@ export function createApp(config: Config): Express {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use('/auth', createAuthRouter(config, passwordResetService));
+  app.use(
+    '/clinic/appointments',
+    createClinicAppointmentsRouter(
+      config,
+      clinicAppointmentsService,
+      clinicAppointmentsActionsService,
+    ),
+  );
   app.use('/clinic/branches', createClinicBranchRouter(config, branchService));
   app.use('/clinic/closures', createClinicClosuresRouter(config, timeOffService));
   app.use('/clinic/doctors', createClinicDoctorRouter(config, doctorService));
