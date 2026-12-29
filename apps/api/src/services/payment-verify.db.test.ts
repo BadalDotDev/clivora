@@ -1,8 +1,10 @@
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HoldExpiredError } from './booking.errors';
+import type { EmailMessage } from './email.service';
 import { createPaymentOrderService } from './payment-order.service';
 import { createPaymentVerifyService } from './payment-verify.service';
+import { expectConfirmedBookingEmails } from './payment-verify.test-utils';
 import {
   cleanupSlotHoldDbFixture,
   setupSlotHoldDbFixture,
@@ -24,11 +26,7 @@ describe.skipIf(!testDatabaseUrl)('payment verification PostgreSQL integration',
   let fx: SlotHoldDbFixture;
   let otherFx: SlotHoldDbFixture;
   const now = new Date('2026-12-28T00:00:00.000Z');
-  const patient = {
-    name: 'Asha Rao',
-    email: 'verify-db@clivora.test',
-    phone: '+91 9876543210',
-  };
+  const patient = { name: 'Asha Rao', email: 'verify-db@clivora.test', phone: '+91 9876543210' };
 
   beforeAll(async () => {
     fx = await setupSlotHoldDbFixture(testDatabaseUrl!);
@@ -127,7 +125,7 @@ describe.skipIf(!testDatabaseUrl)('payment verification PostgreSQL integration',
   it('verifies payment, confirms once under concurrency, and re-verifies repeat requests', async () => {
     const [orderId, payId] = ['order_DbVerify1', 'pay_DbVerify1'];
     const { hold, holdToken } = await createOrderedHold('2026-12-28T03:30:00.000Z', orderId);
-    const sendEmail = vi.fn(async () => {});
+    const sendEmail = vi.fn<(msg: EmailMessage) => Promise<void>>(async () => {});
     const { service, fetchPayment } = makeVerifier(orderId, payId, sendEmail);
     const input = verifyInput(hold.id, holdToken, orderId, payId);
 
@@ -137,7 +135,11 @@ describe.skipIf(!testDatabaseUrl)('payment verification PostgreSQL integration',
     ]);
     expect([r1, r2].filter((r) => !r.alreadyConfirmed && r.booking.manageToken)).toHaveLength(1);
     expect([r1, r2].filter((r) => r.alreadyConfirmed && !r.booking.manageToken)).toHaveLength(1);
-    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expectConfirmedBookingEmails(
+      sendEmail.mock.calls,
+      patient.email,
+      `${fx.clinicSlug}@clivora.test`,
+    );
 
     const appt = await fx.prisma.appointment.findUniqueOrThrow({ where: { id: hold.id } });
     const payment = await fx.prisma.payment.findFirstOrThrow({

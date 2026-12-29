@@ -7,6 +7,7 @@ import {
   capturedProviderPayment,
   clinicId,
   doctorId,
+  expectConfirmedBookingEmails,
   holdId,
   makeVerifyService,
   mocks,
@@ -149,7 +150,11 @@ describe('createPaymentVerifyService validation and happy path', () => {
         },
       },
     });
-    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+    expectConfirmedBookingEmails(
+      mocks.sendEmail.mock.calls,
+      'asha@clivora.test',
+      'dr.asha@clivora.test',
+    );
   });
 
   it('still verifies with Razorpay on repeat confirm and omits manageToken, email, and audit', async () => {

@@ -1,16 +1,20 @@
 import { generateAvailableSlots, type GeneratedSlot } from '@clivora/shared';
 import type { Prisma } from '../../generated/prisma/client';
+import type { RescheduleManagedBookingResponse } from '@clivora/shared';
+import type { DoctorNotificationEmailJob } from './doctor-notification-email';
 import {
   isManageableStatus,
   isManageTokenExpired,
   MANAGED_APPT_SELECT,
   MANAGED_CLINIC_SELECT,
+  toManagedBookingDetails,
 } from './booking-manage.helpers';
 import {
   BookingNotReschedulableError,
   RescheduleConflictError,
   RescheduleWindowClosedError,
 } from './booking.errors';
+import { DOCTOR_NOTIFICATION_USER_SELECT } from './doctor-notification-email';
 import { verifyHoldTokenHash } from './hold-token';
 import {
   loadDoctorServiceOffer,
@@ -38,7 +42,7 @@ export const RESCHEDULE_APPT_SELECT = {
       specialty: true,
       slotMinutes: true,
       bufferMinutes: true,
-      user: { select: { name: true, isActive: true } },
+      user: { select: DOCTOR_NOTIFICATION_USER_SELECT },
     },
   },
 } as const;
@@ -108,6 +112,26 @@ export async function resolveReplacementSlots(
     timeOffs: data.timeOffs,
     appointments: data.appointments,
   });
+}
+
+export type RescheduleTxOutcome = {
+  response: RescheduleManagedBookingResponse;
+  doctorJob: DoctorNotificationEmailJob | null;
+};
+
+export function buildRescheduleResponse(
+  appt: RescheduleApptRow,
+  startsAt: Date,
+  endsAt: Date,
+  rescheduled: boolean,
+): RescheduleManagedBookingResponse {
+  return {
+    appointment: {
+      ...toManagedBookingDetails(appt.clinic, { ...appt, startsAt, endsAt }, 'confirmed'),
+      status: 'confirmed' as const,
+    },
+    rescheduled,
+  };
 }
 
 export function throwRescheduleConflictError(

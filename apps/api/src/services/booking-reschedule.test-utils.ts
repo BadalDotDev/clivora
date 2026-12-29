@@ -56,7 +56,7 @@ export function makeRescheduleAppt(overrides: Record<string, unknown> = {}) {
       specialty: 'General Medicine',
       slotMinutes: 30,
       bufferMinutes: 0,
-      user: { name: 'Dr. Asha', isActive: true },
+      user: { name: 'Dr. Asha', email: 'dr.asha@clivora.test', isActive: true, clinicId },
     },
     ...overrides,
   };
@@ -77,6 +77,7 @@ export const m = {
   auditCreate: vi.fn(),
   queryRaw: vi.fn(),
   transaction: vi.fn(),
+  sendEmail: vi.fn(),
 };
 
 const prisma = {
@@ -91,6 +92,7 @@ const prisma = {
   doctorService: { findUnique: m.doctorServiceFindUnique },
   availabilityRule: { findMany: m.availabilityFindMany },
   timeOff: { findMany: m.timeOffFindMany },
+  auditLog: { create: m.auditCreate },
   $transaction: m.transaction,
 } as unknown as PrismaClient;
 
@@ -124,6 +126,7 @@ export function resetRescheduleMocks() {
   m.timeOffFindMany.mockResolvedValue([]);
   m.auditCreate.mockResolvedValue({});
   m.queryRaw.mockResolvedValue([{ id: clinicId }]);
+  m.sendEmail.mockResolvedValue(undefined);
   m.transaction.mockImplementation(async (cb) =>
     cb({
       appointment: {
@@ -144,5 +147,9 @@ export function resetRescheduleMocks() {
 }
 
 export function makeRescheduleService(nowDate = defaultNow) {
-  return createBookingRescheduleService({ prisma, now: () => nowDate });
+  return createBookingRescheduleService({
+    prisma,
+    emailService: { sendEmail: m.sendEmail },
+    now: () => nowDate,
+  });
 }

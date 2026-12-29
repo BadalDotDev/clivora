@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client';
 import { RAZORPAY_PROVIDER } from './payment-order.helpers';
+import { isAlreadyConfirmedPayment } from './payment-verify.helpers';
 import {
   VERIFY_APPT_SELECT,
   VERIFY_PAYMENT_SELECT,
@@ -83,4 +84,27 @@ export async function handleExpiredHoldInTx(
 
   if (!latestAppt || !latestPayment) return { kind: 'not_found' };
   return { kind: 'recheck', appt: latestAppt, payment: latestPayment };
+}
+
+export async function resolveExpiredHoldOutcome(
+  tx: Pick<Prisma.TransactionClient, 'appointment' | 'payment' | 'auditLog'>,
+  refundBoundary: RefundBoundary,
+  params: {
+    clinicId: string;
+    appt: VerifyApptRow;
+    payment: VerifyPaymentRow;
+    razorpayPaymentId: string;
+    currentTime: Date;
+  },
+): Promise<
+  | { kind: 'already_confirmed'; appt: VerifyApptRow }
+  | { kind: 'error'; error: 'expired' | 'not_active' | 'not_found' | 'already_confirmed' }
+> {
+  const outcome = await handleExpiredHoldInTx(tx, refundBoundary, params);
+  if (outcome.kind !== 'recheck') return { kind: 'error', error: outcome.kind };
+  if (isAlreadyConfirmedPayment(outcome.appt, outcome.payment, params.razorpayPaymentId)) {
+    return { kind: 'already_confirmed', appt: outcome.appt };
+  }
+  if (outcome.appt.status === 'confirmed') return { kind: 'error', error: 'already_confirmed' };
+  return { kind: 'error', error: outcome.appt.status === 'expired' ? 'expired' : 'not_active' };
 }

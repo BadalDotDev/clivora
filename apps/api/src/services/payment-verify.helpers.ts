@@ -4,7 +4,6 @@ import {
   type VerifyBookingPaymentResponse,
 } from '@clivora/shared';
 import type { PrismaClient } from '../../generated/prisma/client';
-import type { BookingConfirmationEmailJob } from './booking-confirmation-email';
 import type { VerifiedHoldContext } from './booking-hold.helpers';
 import {
   BookingAlreadyConfirmedError,
@@ -74,30 +73,6 @@ export function buildVerifiedBooking(appt: VerifyApptRow, manageToken?: string):
     paymentMode: 'online_test',
     paymentStatus: 'paid',
     ...(manageToken !== undefined ? { manageToken } : {}),
-  };
-}
-
-export function buildOnlineEmailJob(
-  ctx: VerifiedHoldContext,
-  appt: VerifyApptRow,
-  recipientEmail: string,
-): BookingConfirmationEmailJob {
-  return {
-    clinicId: ctx.clinicId,
-    appointmentId: appt.id,
-    recipientEmail,
-    clinicName: ctx.clinicName,
-    clinicTimezone: ctx.clinicTimezone,
-    doctorLabel: appt.doctor.user.name ?? appt.doctor.specialty,
-    serviceName: appt.service.name,
-    visitType: appt.visitType,
-    branchName: appt.branch.name,
-    branchAddress: appt.branch.address,
-    branchCity: appt.branch.city,
-    startsAt: appt.startsAt,
-    endsAt: appt.endsAt,
-    pricePaise: appt.pricePaise,
-    paymentStatus: 'paid',
   };
 }
 

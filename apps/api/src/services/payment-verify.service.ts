@@ -5,16 +5,17 @@ import {
   type VerifyBookingPaymentResponse,
 } from '@clivora/shared';
 import type { PrismaClient } from '../../generated/prisma/client';
-import {
-  deliverBookingConfirmationEmail,
-  type BookingConfirmationEmailJob,
-} from './booking-confirmation-email';
+import type { BookingConfirmationEmailJob } from './booking-confirmation-email';
 import { resolveVerifiedHold } from './booking-hold.helpers';
+import type { DoctorNotificationEmailJob } from './doctor-notification-email';
 import type { EmailMessage } from './email.service';
+import {
+  buildConfirmedOnlineEmails,
+  deliverOnlineConfirmationEmails,
+} from './payment-verify.emails';
 import {
   assertProviderPaymentMatches,
   buildAlreadyConfirmedResponse,
-  buildOnlineEmailJob,
   buildVerifiedBooking,
   isAlreadyConfirmedPayment,
   runVerifyPhase1,
@@ -22,8 +23,8 @@ import {
   type VerifyOutcomeErrorKind,
 } from './payment-verify.helpers';
 import {
-  handleExpiredHoldInTx,
   recordLatePaymentRefundIfPending,
+  resolveExpiredHoldOutcome,
 } from './payment-verify.late-payment';
 import {
   loadLockedVerifyRecords,
@@ -50,6 +51,7 @@ type VerifyTxOutcome =
       kind: 'confirmed';
       response: VerifyBookingPaymentResponse;
       emailJob: BookingConfirmationEmailJob;
+      doctorJob: DoctorNotificationEmailJob;
       committedAt: Date;
     }
   | { kind: 'error'; error: VerifyOutcomeErrorKind };
@@ -124,25 +126,20 @@ export function createPaymentVerifyService({
         }
         if (appt.status === 'confirmed') return { kind: 'error', error: 'already_confirmed' };
         if (appt.status === 'held' && (!appt.holdExpiresAt || appt.holdExpiresAt <= currentTime)) {
-          const outcome = await handleExpiredHoldInTx(tx, refundBoundary, {
+          const expired = await resolveExpiredHoldOutcome(tx, refundBoundary, {
             clinicId: ctx.clinicId,
             appt,
             payment,
+            razorpayPaymentId: parsed.razorpayPaymentId,
             currentTime,
           });
-          if (outcome.kind !== 'recheck') return { kind: 'error', error: outcome.kind };
-          if (isAlreadyConfirmedPayment(outcome.appt, outcome.payment, parsed.razorpayPaymentId)) {
+          if (expired.kind === 'already_confirmed') {
             return {
               kind: 'already_confirmed',
-              response: buildAlreadyConfirmedResponse(outcome.appt),
+              response: buildAlreadyConfirmedResponse(expired.appt),
             };
           }
-          if (outcome.appt.status === 'confirmed')
-            return { kind: 'error', error: 'already_confirmed' };
-          return {
-            kind: 'error',
-            error: outcome.appt.status === 'expired' ? 'expired' : 'not_active',
-          };
+          return expired;
         }
         if (appt.status !== 'held') {
           await recordLatePaymentRefundIfPending(tx, refundBoundary, {
@@ -172,23 +169,25 @@ export function createPaymentVerifyService({
           amountPaise: providerPayment.amountPaise,
           currentTime,
         });
+        const { emailJob, doctorJob } = buildConfirmedOnlineEmails(ctx, appt, email);
         return {
           kind: 'confirmed',
           response: verifyBookingPaymentResponseSchema.parse({
             booking: buildVerifiedBooking(appt, manageToken),
             alreadyConfirmed: false,
           }),
-          emailJob: buildOnlineEmailJob(ctx, appt, email),
+          emailJob,
+          doctorJob,
           committedAt: currentTime,
         };
       });
 
       if (phase2.kind === 'error') throwVerifyOutcomeError(phase2.error);
       if (phase2.kind === 'already_confirmed') return phase2.response;
-      await deliverBookingConfirmationEmail({
+      await deliverOnlineConfirmationEmails({
         prisma,
         emailService,
-        job: phase2.emailJob,
+        ...phase2,
         now: phase2.committedAt,
       });
       return phase2.response;

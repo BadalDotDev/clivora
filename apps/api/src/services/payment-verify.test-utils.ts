@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { PrismaClient } from '../../generated/prisma/client';
+import type { EmailMessage } from './email.service';
 import { generateHoldToken, hashHoldToken } from './hold-token';
 import { createPaymentVerifyService } from './payment-verify.service';
 import type { RazorpayClientConfig } from './razorpay-http';
@@ -56,7 +57,11 @@ export const baseAppt = {
   otpVerifiedEmail: 'asha@clivora.test',
   patient: { email: 'asha@clivora.test' },
   branch: { name: 'Main Branch', address: '12 MG Road', city: 'Bengaluru' },
-  doctor: { specialty: 'General', user: { name: 'Dr. Asha' } },
+  doctor: {
+    isActive: true,
+    specialty: 'General',
+    user: { name: 'Dr. Asha', email: 'dr.asha@clivora.test', isActive: true, clinicId },
+  },
   service: { name: 'Consult' },
 };
 
@@ -89,7 +94,7 @@ export const mocks = {
   queryRaw: vi.fn(),
   transaction: vi.fn(),
   fetchPayment: vi.fn(),
-  sendEmail: vi.fn(),
+  sendEmail: vi.fn<(msg: EmailMessage) => Promise<void>>(),
   recordRefundRequired: vi.fn(),
 };
 
@@ -137,4 +142,19 @@ export function makeVerifyService(refundBoundary?: RefundBoundary) {
     ...(refundBoundary ? { refundBoundary } : {}),
     now: () => now,
   });
+}
+
+export function expectConfirmedBookingEmails(
+  calls: Array<[EmailMessage]>,
+  patientEmail: string,
+  doctorEmail: string,
+) {
+  expect(calls).toHaveLength(2);
+  const sent = calls.map(([msg]) => msg);
+  const isPatient = (m: EmailMessage) =>
+    m.to === patientEmail && m.attachments?.some((a) => a.name === 'appointment.ics');
+  const isDoctor = (m: EmailMessage) =>
+    m.to === doctorEmail && m.subject.startsWith('New appointment booked') && !m.attachments;
+  expect(sent.filter(isPatient)).toHaveLength(1);
+  expect(sent.filter(isDoctor)).toHaveLength(1);
 }
