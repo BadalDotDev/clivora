@@ -64,8 +64,8 @@ export function createApp(config: Config): Express {
   });
   const bookingConfirmService = createBookingConfirmService({ prisma, emailService });
   const bookingManageService = createBookingManageService({ prisma });
-  const bookingCancelService = createBookingCancelService({ prisma });
-  const bookingRescheduleService = createBookingRescheduleService({ prisma });
+  const bookingCancelService = createBookingCancelService({ prisma, emailService });
+  const bookingRescheduleService = createBookingRescheduleService({ prisma, emailService });
   const razorpayClient = createRazorpayClient(config.razorpay);
   const paymentOrderService = createPaymentOrderService({
     prisma,

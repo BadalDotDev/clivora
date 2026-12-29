@@ -21,7 +21,7 @@ export type BookingConfirmationEmailJob = {
   paymentStatus: 'due_at_clinic' | 'paid';
 };
 
-function formatClinicLocalTime(date: Date, timeZone: string): string {
+export function formatClinicLocalTime(date: Date, timeZone: string): string {
   const p = getLocalDateTimeParts(date, timeZone);
   const hh = String(p.hour).padStart(2, '0');
   const mm = String(p.minute).padStart(2, '0');

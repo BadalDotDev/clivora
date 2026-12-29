@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createBookingCancelService } from './booking-cancel.service';
 import { createBookingRescheduleService } from './booking-reschedule.service';
 import { BookingNotReschedulableError, RescheduleConflictError } from './booking.errors';
@@ -74,7 +74,12 @@ describe.skipIf(!testDatabaseUrl)('patient rescheduling PostgreSQL integration',
 
   it('serializes concurrent reschedules, preserves payment & email metadata, and extends expiry', async () => {
     const { appt, payment, manageToken } = await seedConfirmedBooking(startA, endA);
-    const service = createBookingRescheduleService({ prisma: fx.prisma, now: () => now });
+    const sendEmail = vi.fn().mockResolvedValue(undefined);
+    const service = createBookingRescheduleService({
+      prisma: fx.prisma,
+      emailService: { sendEmail },
+      now: () => now,
+    });
 
     const [r1, r2] = await Promise.allSettled([
       service.rescheduleBookingByManageToken({
@@ -111,8 +116,17 @@ describe.skipIf(!testDatabaseUrl)('patient rescheduling PostgreSQL integration',
 
   it('serializes reschedule against cancellation and competing slot hold', async () => {
     const { appt, manageToken } = await seedConfirmedBooking(startA, endA);
-    const reschedule = createBookingRescheduleService({ prisma: fx.prisma, now: () => now });
-    const cancel = createBookingCancelService({ prisma: fx.prisma, now: () => now });
+    const sendEmail = vi.fn().mockResolvedValue(undefined);
+    const reschedule = createBookingRescheduleService({
+      prisma: fx.prisma,
+      emailService: { sendEmail },
+      now: () => now,
+    });
+    const cancel = createBookingCancelService({
+      prisma: fx.prisma,
+      emailService: { sendEmail },
+      now: () => now,
+    });
     const holds = createSlotHoldService({ prisma: fx.prisma, now: () => now });
 
     const [resOutcome, holdOutcome] = await Promise.allSettled([

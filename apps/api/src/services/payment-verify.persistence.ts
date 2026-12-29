@@ -2,6 +2,7 @@ import { MIN_ONLINE_PAYMENT_PAISE } from '@clivora/shared';
 import type { Prisma } from '../../generated/prisma/client';
 import { lockClinicAndDoctorByIds } from './booking-hold.helpers';
 import { HoldNotActiveError } from './booking.errors';
+import { DOCTOR_NOTIFICATION_USER_SELECT } from './doctor-notification-email';
 import {
   computeManageTokenExpiresAt,
   generateHoldToken,
@@ -31,7 +32,13 @@ export const VERIFY_APPT_SELECT = {
   otpVerifiedEmail: true,
   patient: { select: { email: true } },
   branch: { select: { name: true, address: true, city: true } },
-  doctor: { select: { specialty: true, user: { select: { name: true } } } },
+  doctor: {
+    select: {
+      isActive: true,
+      specialty: true,
+      user: { select: DOCTOR_NOTIFICATION_USER_SELECT },
+    },
+  },
   service: { select: { name: true } },
 } as const;
 

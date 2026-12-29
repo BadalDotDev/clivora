@@ -1,5 +1,6 @@
 import type { CancelManagedBookingInput, CancelManagedBookingResponse } from '@clivora/shared';
 import type { PrismaClient } from '../../generated/prisma/client';
+import { throwCancelConflictError } from './booking-cancel.helpers';
 import { lockClinicAndDoctorByIds } from './booking-hold.helpers';
 import {
   isManageableStatus,
@@ -14,6 +15,12 @@ import {
   CancellationWindowClosedError,
   PaidPaymentRecordMissingError,
 } from './booking.errors';
+import {
+  buildCancelledDoctorJob,
+  deliverDoctorNotificationEmail,
+  DOCTOR_NOTIFICATION_SELECT,
+} from './doctor-notification-email';
+import type { EmailMessage } from './email.service';
 import { hashHoldToken, verifyHoldTokenHash } from './hold-token';
 import { PublicResourceNotFoundError } from './slot-hold.serialization';
 import { defaultRefundBoundary, type RefundBoundary } from './time-off.helpers';
@@ -23,6 +30,7 @@ const DEFAULT_CANCEL_REASON = 'Cancelled by patient.';
 
 type BookingCancelServiceDependencies = {
   prisma: PrismaClient;
+  emailService: { sendEmail(message: EmailMessage): Promise<void> };
   refundBoundary?: RefundBoundary;
   now?: () => Date;
 };
@@ -35,6 +43,7 @@ type BookingCancelServiceDependencies = {
  */
 export function createBookingCancelService({
   prisma,
+  emailService,
   refundBoundary = defaultRefundBoundary,
   now = () => new Date(),
 }: BookingCancelServiceDependencies) {
@@ -71,7 +80,7 @@ export function createBookingCancelService({
 
       const cancelReason = input.reason ?? DEFAULT_CANCEL_REASON;
 
-      return prisma.$transaction(async (tx) => {
+      const { response, doctorJob } = await prisma.$transaction(async (tx) => {
         await lockClinicAndDoctorByIds(tx, clinic.id, initialAppt.doctorId);
         const currentTime = now();
 
@@ -80,6 +89,7 @@ export function createBookingCancelService({
           select: {
             ...MANAGED_APPT_SELECT,
             doctorId: true,
+            doctor: { select: DOCTOR_NOTIFICATION_SELECT },
             clinic: { select: MANAGED_CLINIC_SELECT },
             payments: { where: { status: 'paid' }, select: { id: true, amountPaise: true } },
           },
@@ -131,20 +141,7 @@ export function createBookingCancelService({
             where: { id_clinicId: { id: appt.id, clinicId: clinic.id } },
             select: { status: true, manageTokenHash: true, manageTokenExpiresAt: true },
           });
-          const latestTokenValid = verifyHoldTokenHash(
-            input.manageToken,
-            latest?.manageTokenHash ?? null,
-          );
-          if (
-            !latest ||
-            !latestTokenValid ||
-            isManageTokenExpired(latest.manageTokenExpiresAt, currentTime) ||
-            !isManageableStatus(latest.status)
-          ) {
-            throw new PublicResourceNotFoundError('Appointment not found.');
-          }
-          if (latest.status === 'cancelled') throw new BookingAlreadyCancelledError();
-          throw new BookingNotCancellableError();
+          throwCancelConflictError(latest, input.manageToken, currentTime);
         }
 
         const refundRequired = appt.payments.length > 0;
@@ -176,13 +173,19 @@ export function createBookingCancelService({
         }
 
         return {
-          appointment: {
-            ...toManagedBookingDetails(appt.clinic, appt, 'cancelled'),
-            status: 'cancelled' as const,
+          response: {
+            appointment: {
+              ...toManagedBookingDetails(appt.clinic, appt, 'cancelled'),
+              status: 'cancelled' as const,
+            },
+            refundRequired,
           },
-          refundRequired,
+          doctorJob: buildCancelledDoctorJob(clinic.id, appt, refundRequired),
         };
       });
+
+      await deliverDoctorNotificationEmail({ prisma, emailService, job: doctorJob });
+      return response;
     },
   };
 }

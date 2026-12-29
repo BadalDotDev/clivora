@@ -6,20 +6,23 @@ import type {
 } from '@clivora/shared';
 import type { PrismaClient } from '../../generated/prisma/client';
 import { lockClinicAndDoctorByIds } from './booking-hold.helpers';
-import {
-  isManageableStatus,
-  isManageTokenExpired,
-  toManagedBookingDetails,
-} from './booking-manage.helpers';
+import { isManageableStatus, isManageTokenExpired } from './booking-manage.helpers';
 import { listRescheduleSlotsRecord } from './booking-reschedule-slots';
 import {
   assertReschedulableState,
+  buildRescheduleResponse,
   RESCHEDULE_APPT_SELECT,
   resolveReplacementSlots,
   throwRescheduleConflictError,
   validateRescheduleEligibility,
+  type RescheduleTxOutcome,
 } from './booking-reschedule.helpers';
 import { RescheduleConflictError } from './booking.errors';
+import {
+  buildRescheduledDoctorJob,
+  deliverDoctorNotificationEmail,
+} from './doctor-notification-email';
+import type { EmailMessage } from './email.service';
 import { computeManageTokenExpiresAt, hashHoldToken, verifyHoldTokenHash } from './hold-token';
 import {
   expireStaleHolds,
@@ -30,6 +33,7 @@ import {
 
 type BookingRescheduleServiceDependencies = {
   prisma: PrismaClient;
+  emailService: { sendEmail(message: EmailMessage): Promise<void> };
   now?: () => Date;
 };
 
@@ -40,6 +44,7 @@ type BookingRescheduleServiceDependencies = {
  */
 export function createBookingRescheduleService({
   prisma,
+  emailService,
   now = () => new Date(),
 }: BookingRescheduleServiceDependencies) {
   return {
@@ -81,8 +86,9 @@ export function createBookingRescheduleService({
         throw new PublicResourceNotFoundError('Appointment not found.');
       }
 
+      let outcome: RescheduleTxOutcome;
       try {
-        return await prisma.$transaction(async (tx) => {
+        outcome = await prisma.$transaction(async (tx) => {
           await lockClinicAndDoctorByIds(tx, clinic.id, initialAppt.doctorId);
           const currentTime = now();
 
@@ -109,11 +115,8 @@ export function createBookingRescheduleService({
 
           if (requestedStartsAt.getTime() === appt.startsAt.getTime()) {
             return {
-              appointment: {
-                ...toManagedBookingDetails(appt.clinic, appt, 'confirmed'),
-                status: 'confirmed' as const,
-              },
-              rescheduled: false,
+              response: buildRescheduleResponse(appt, appt.startsAt, appt.endsAt, false),
+              doctorJob: null,
             };
           }
 
@@ -172,15 +175,8 @@ export function createBookingRescheduleService({
           });
 
           return {
-            appointment: {
-              ...toManagedBookingDetails(
-                appt.clinic,
-                { ...appt, startsAt: requestedStartsAt, endsAt: newEndsAt },
-                'confirmed',
-              ),
-              status: 'confirmed' as const,
-            },
-            rescheduled: true,
+            response: buildRescheduleResponse(appt, requestedStartsAt, newEndsAt, true),
+            doctorJob: buildRescheduledDoctorJob(clinic.id, appt, requestedStartsAt),
           };
         });
       } catch (error) {
@@ -189,6 +185,11 @@ export function createBookingRescheduleService({
         }
         throw error;
       }
+
+      if (outcome.doctorJob) {
+        await deliverDoctorNotificationEmail({ prisma, emailService, job: outcome.doctorJob });
+      }
+      return outcome.response;
     },
   };
 }

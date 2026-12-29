@@ -1,6 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PrismaClient } from '../../generated/prisma/client';
-import { createBookingCancelService } from './booking-cancel.service';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  appointmentId,
+  baseInput,
+  clinicId,
+  m,
+  makeCancelAppt,
+  makeCancelService,
+  manageTokenExpiresAt,
+  otherDoctorId,
+  otherToken,
+  paymentIdA,
+  paymentIdB,
+  resetCancelMocks,
+  validHash,
+  wellBeforeCutoff,
+} from './booking-cancel.test-utils';
 import {
   BookingAlreadyCancelledError,
   BookingNotCancellableError,
@@ -9,116 +23,35 @@ import {
 import { hashHoldToken } from './hold-token';
 import { PublicResourceNotFoundError } from './slot-hold.serialization';
 
-const validToken = 'a1b2c3d4'.repeat(8);
-const otherToken = 'f0e1d2c3'.repeat(8);
-const validHash = hashHoldToken(validToken);
-const clinicId = '110e8400-e29b-41d4-a716-446655440000';
-const doctorId = '330e8400-e29b-41d4-a716-446655440000';
-const otherDoctorId = '440e8400-e29b-41d4-a716-446655440000';
-const appointmentId = '770e8400-e29b-41d4-a716-446655440000';
-const paymentIdA = '550e8400-e29b-41d4-a716-446655440001';
-const paymentIdB = '550e8400-e29b-41d4-a716-446655440002';
-const startsAt = new Date('2026-06-15T10:00:00.000Z');
-const endsAt = new Date('2026-06-15T10:30:00.000Z');
-const manageTokenExpiresAt = new Date('2026-07-15T10:30:00.000Z');
-const now = new Date('2026-06-14T09:00:00.000Z');
-
-const clinicSummary = {
-  id: clinicId,
-  name: 'Sunrise Health',
-  slug: 'sunrise-health',
-  timezone: 'Asia/Kolkata',
-  cancellationHours: 24,
-  isDemo: true,
-};
-
-function makeAppt(overrides: Record<string, unknown> = {}) {
-  return {
-    id: appointmentId,
-    doctorId,
-    status: 'confirmed',
-    paymentStatus: 'paid',
-    paymentMode: 'online_test',
-    pricePaise: 50000,
-    visitType: 'in_clinic',
-    startsAt,
-    endsAt,
-    manageTokenHash: validHash,
-    manageTokenExpiresAt,
-    clinic: clinicSummary,
-    branch: { name: 'Main Branch', address: '12 MG Road', city: 'Bengaluru', phone: null },
-    service: { name: 'General Consultation', category: 'Primary Care' },
-    doctor: { specialty: 'General Medicine', slotMinutes: 30, user: { name: 'Dr. Asha' } },
-    payments: [{ id: paymentIdA, amountPaise: 50000 }],
-    ...overrides,
-  };
-}
-
-const m = {
-  clinicFindUnique: vi.fn(),
-  apptFindFirst: vi.fn(),
-  apptFindUnique: vi.fn(),
-  apptUpdateMany: vi.fn(),
-  auditCreate: vi.fn(),
-  queryRaw: vi.fn(),
-  transaction: vi.fn(),
-  recordRefundRequired: vi.fn(),
-};
-
-const prisma = {
-  clinic: { findUnique: m.clinicFindUnique },
-  appointment: { findFirst: m.apptFindFirst },
-  $transaction: m.transaction,
-} as unknown as PrismaClient;
-
-function makeService() {
-  return createBookingCancelService({
-    prisma,
-    refundBoundary: { recordRefundRequired: m.recordRefundRequired },
-    now: () => now,
-  });
-}
-
-const input = { clinicSlug: 'sunrise-health', manageToken: validToken };
-
 beforeEach(() => {
-  vi.clearAllMocks();
-  m.clinicFindUnique.mockResolvedValue({ id: clinicId });
-  m.apptFindFirst.mockResolvedValue({
-    id: appointmentId,
-    doctorId,
-    manageTokenHash: validHash,
-    manageTokenExpiresAt,
-  });
-  m.apptFindUnique.mockResolvedValue(makeAppt());
-  m.apptUpdateMany.mockResolvedValue({ count: 1 });
-  m.auditCreate.mockResolvedValue({});
-  m.queryRaw.mockResolvedValue([{ id: clinicId }]);
-  m.recordRefundRequired.mockResolvedValue(undefined);
-  m.transaction.mockImplementation(async (cb) =>
-    cb({
-      appointment: { findUnique: m.apptFindUnique, updateMany: m.apptUpdateMany },
-      auditLog: { create: m.auditCreate },
-      $queryRaw: m.queryRaw,
+  resetCancelMocks(
+    makeCancelAppt({
+      paymentStatus: 'paid',
+      paymentMode: 'online_test',
+      payments: [{ id: paymentIdA, amountPaise: 50000 }],
     }),
   );
 });
 
 describe('createBookingCancelService edge cases', () => {
-  it('fails safely without mutating or auditing when a paid appointment has no paid Payment record', async () => {
-    m.apptFindUnique.mockResolvedValueOnce(makeAppt({ payments: [] }));
-
-    await expect(makeService().cancelBookingByManageToken(input)).rejects.toBeInstanceOf(
+  it('fails safely when a paid appointment has no paid Payment record', async () => {
+    m.apptFindUnique.mockResolvedValueOnce(
+      makeCancelAppt({ paymentStatus: 'paid', paymentMode: 'online_test', payments: [] }),
+    );
+    await expect(makeCancelService().cancelBookingByManageToken(baseInput)).rejects.toBeInstanceOf(
       PaidPaymentRecordMissingError,
     );
     expect(m.apptUpdateMany).not.toHaveBeenCalled();
     expect(m.auditCreate).not.toHaveBeenCalled();
     expect(m.recordRefundRequired).not.toHaveBeenCalled();
+    expect(m.sendEmail).not.toHaveBeenCalled();
   });
 
-  it('records refund_required for every paid Payment record and preserves paid status', async () => {
+  it('records refund_required for every paid Payment record', async () => {
     m.apptFindUnique.mockResolvedValueOnce(
-      makeAppt({
+      makeCancelAppt({
+        paymentStatus: 'paid',
+        paymentMode: 'online_test',
         payments: [
           { id: paymentIdA, amountPaise: 50000 },
           { id: paymentIdB, amountPaise: 25000 },
@@ -126,7 +59,7 @@ describe('createBookingCancelService edge cases', () => {
       }),
     );
 
-    const result = await makeService().cancelBookingByManageToken(input);
+    const result = await makeCancelService().cancelBookingByManageToken(baseInput);
     expect(result.appointment.status).toBe('cancelled');
     expect(result.appointment.paymentStatus).toBe('paid');
     expect(result.refundRequired).toBe(true);
@@ -143,7 +76,7 @@ describe('createBookingCancelService edge cases', () => {
     );
   });
 
-  it('maps zero-row update re-reads accurately for cancelled, completed, no_show, and invalid/expired states', async () => {
+  it('maps zero-row update re-reads accurately', async () => {
     const cases = [
       {
         latest: { status: 'cancelled', manageTokenHash: validHash, manageTokenExpiresAt },
@@ -167,7 +100,11 @@ describe('createBookingCancelService edge cases', () => {
         error: PublicResourceNotFoundError,
       },
       {
-        latest: { status: 'confirmed', manageTokenHash: validHash, manageTokenExpiresAt: now },
+        latest: {
+          status: 'confirmed',
+          manageTokenHash: validHash,
+          manageTokenExpiresAt: wellBeforeCutoff,
+        },
         error: PublicResourceNotFoundError,
       },
       {
@@ -182,8 +119,10 @@ describe('createBookingCancelService edge cases', () => {
 
     for (const { latest, error } of cases) {
       m.apptUpdateMany.mockResolvedValueOnce({ count: 0 });
-      m.apptFindUnique.mockResolvedValueOnce(makeAppt()).mockResolvedValueOnce(latest);
-      await expect(makeService().cancelBookingByManageToken(input)).rejects.toBeInstanceOf(error);
+      m.apptFindUnique.mockResolvedValueOnce(makeCancelAppt()).mockResolvedValueOnce(latest);
+      await expect(
+        makeCancelService().cancelBookingByManageToken(baseInput),
+      ).rejects.toBeInstanceOf(error);
     }
     expect(m.apptFindUnique).toHaveBeenLastCalledWith({
       where: { id_clinicId: { id: appointmentId, clinicId } },
@@ -191,22 +130,25 @@ describe('createBookingCancelService edge cases', () => {
     });
     expect(m.auditCreate).not.toHaveBeenCalled();
     expect(m.recordRefundRequired).not.toHaveBeenCalled();
+    expect(m.sendEmail).not.toHaveBeenCalled();
   });
 
   it('propagates refund boundary errors so the transaction rolls back', async () => {
     m.recordRefundRequired.mockRejectedValueOnce(new Error('audit write failed'));
-    await expect(makeService().cancelBookingByManageToken(input)).rejects.toThrow(
+    await expect(makeCancelService().cancelBookingByManageToken(baseInput)).rejects.toThrow(
       'audit write failed',
     );
+    expect(m.sendEmail).not.toHaveBeenCalled();
   });
 
-  it('rejects with 404 without mutating when doctorId changes before the lock is acquired', async () => {
-    m.apptFindUnique.mockResolvedValueOnce(makeAppt({ doctorId: otherDoctorId }));
-    await expect(makeService().cancelBookingByManageToken(input)).rejects.toBeInstanceOf(
+  it('rejects with 404 when doctorId changes before locking', async () => {
+    m.apptFindUnique.mockResolvedValueOnce(makeCancelAppt({ doctorId: otherDoctorId }));
+    await expect(makeCancelService().cancelBookingByManageToken(baseInput)).rejects.toBeInstanceOf(
       PublicResourceNotFoundError,
     );
     expect(m.apptUpdateMany).not.toHaveBeenCalled();
     expect(m.auditCreate).not.toHaveBeenCalled();
     expect(m.recordRefundRequired).not.toHaveBeenCalled();
+    expect(m.sendEmail).not.toHaveBeenCalled();
   });
 });
