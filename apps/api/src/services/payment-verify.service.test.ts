@@ -114,7 +114,7 @@ describe('createPaymentVerifyService validation and happy path', () => {
           id: paymentId,
           clinicId,
           appointmentId: holdId,
-          status: 'pending',
+          status: { in: ['pending', 'failed'] },
           amountPaise: 50000,
           currency: 'INR',
         }),

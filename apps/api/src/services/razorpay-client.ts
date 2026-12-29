@@ -11,7 +11,7 @@ export { RazorpayConfigurationError, type RazorpayClientConfig };
 
 const RAZORPAY_API_BASE_URL = 'https://api.razorpay.com/v1';
 const MAX_RECEIPT_LENGTH = 40;
-const PAYMENT_ID_REGEX = /^[A-Za-z0-9_]{1,128}$/;
+export const PAYMENT_ID_REGEX = /^[A-Za-z0-9_]{1,128}$/;
 
 export type CreateRazorpayOrderInput = {
   amountPaise: number;

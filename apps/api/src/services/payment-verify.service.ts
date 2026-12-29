@@ -23,8 +23,8 @@ import {
   type VerifyOutcomeErrorKind,
 } from './payment-verify.helpers';
 import {
-  recordLatePaymentRefundIfPending,
   resolveExpiredHoldOutcome,
+  resolveInactiveHoldOutcome,
 } from './payment-verify.late-payment';
 import {
   loadLockedVerifyRecords,
@@ -142,20 +142,20 @@ export function createPaymentVerifyService({
           return expired;
         }
         if (appt.status !== 'held') {
-          await recordLatePaymentRefundIfPending(tx, refundBoundary, {
+          return resolveInactiveHoldOutcome(tx, refundBoundary, {
             clinicId: ctx.clinicId,
             appt,
             payment,
-            reason: 'payment_captured_for_inactive_hold',
+            razorpayPaymentId: parsed.razorpayPaymentId,
+            currentTime,
           });
-          return { kind: 'error', error: 'not_active' };
         }
         const email = appt.patient?.email;
         if (!appt.patientId || !email || !appt.otpVerifiedAt || appt.otpVerifiedEmail !== email) {
           return { kind: 'error', error: 'otp_required' };
         }
         if (
-          payment.status !== 'pending' ||
+          (payment.status !== 'pending' && payment.status !== 'failed') ||
           (appt.paymentStatus !== 'pending' && appt.paymentStatus !== 'failed')
         ) {
           return { kind: 'error', error: 'not_active' };

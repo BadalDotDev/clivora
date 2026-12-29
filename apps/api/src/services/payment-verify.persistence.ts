@@ -119,7 +119,7 @@ export async function markPaymentAndConfirmAppointment(
       appointmentId: params.appt.id,
       provider: RAZORPAY_PROVIDER,
       providerOrderId: params.razorpayOrderId,
-      status: 'pending',
+      status: { in: ['pending', 'failed'] },
       amountPaise: params.amountPaise,
       currency: 'INR',
       OR: [{ providerPaymentId: null }, { providerPaymentId: params.razorpayPaymentId }],
