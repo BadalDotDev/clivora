@@ -52,3 +52,68 @@ jobs:
         run: pnpm build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:4000
+
+  migrate-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: clivora_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d clivora_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      # Reads the pnpm version from the "packageManager" field in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Enable btree_gist extension
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d clivora_ci -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"
+
+      - name: Replay all migrations on clean database
+        run: pnpm --dir apps/api exec prisma migrate deploy
+        env:
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/clivora_ci
+
+      - name: Verify payments_valid_amounts INR constraint
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d clivora_ci -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+            constraint_def text;
+          BEGIN
+            SELECT pg_get_constraintdef(oid) INTO constraint_def
+            FROM pg_constraint
+            WHERE conrelid = 'payments'::regclass
+              AND conname = 'payments_valid_amounts';
+
+            IF constraint_def IS NULL THEN
+              RAISE EXCEPTION 'Missing payments_valid_amounts constraint on payments table';
+            END IF;
+
+            IF constraint_def NOT LIKE '%INR%' THEN
+              RAISE EXCEPTION 'payments_valid_amounts is missing INR restriction: %', constraint_def;
+            END IF;
+          END $$;
+          SQL

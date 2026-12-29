@@ -88,6 +88,10 @@ ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "payments"
 DROP CONSTRAINT "payments_appointment_id_fkey";
 
+-- The initial migration already creates payments_valid_amounts; replace it with the stricter INR-aware definition.
+ALTER TABLE "payments"
+DROP CONSTRAINT IF EXISTS "payments_valid_amounts";
+
 ALTER TABLE "payments"
 ADD CONSTRAINT "payments_valid_amounts"
 CHECK (
