@@ -78,10 +78,11 @@ export function buildDoctorNotificationEmail(job: DoctorNotificationEmailJob): {
   }
 
   if (job.event === 'cancelled') {
+    const actor = job.cancelledBy === 'clinic' ? 'by the clinic' : 'by the patient';
     return {
       subject: `Appointment cancelled - ${job.clinicName}`,
       text: [
-        `An appointment at ${job.clinicName} has been cancelled by the patient.`,
+        `An appointment at ${job.clinicName} has been cancelled ${actor}.`,
         '',
         `Booking reference: ${ref}`,
         `Service: ${job.serviceName}`,

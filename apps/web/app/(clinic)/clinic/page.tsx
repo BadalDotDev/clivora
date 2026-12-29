@@ -8,6 +8,12 @@ export const metadata: Metadata = {
 
 const CLINIC_MODULES = [
   {
+    title: 'Appointments',
+    href: '/clinic/appointments',
+    description:
+      'Monitor daily appointments, inspect bookings, manage statuses, and review cancellations.',
+  },
+  {
     title: 'Branches',
     href: '/clinic/branches',
     description: 'Create, edit, and activate or deactivate clinic branch locations.',
