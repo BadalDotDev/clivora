@@ -2,9 +2,9 @@
 
 import type { CreateDoctorTimeOffInput } from '@clivora/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { TimeOffForm } from '@/features/scheduling/components/time-off-form';
 import { TimeOffList } from '@/features/scheduling/components/time-off-list';
@@ -24,8 +24,6 @@ export function DoctorTimeOffWorkspace() {
   const enabled =
     status === 'authenticated' && user?.role === 'doctor' && Boolean(clinicId && userId);
   const queryClient = useQueryClient();
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const branchesKey =
     clinicId && userId
@@ -57,10 +55,10 @@ export function DoctorTimeOffWorkspace() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteDoctorTimeOff(authenticatedRequest, id),
     onSuccess: () => {
-      setSuccessMessage('Leave entry removed.');
+      notify.success('Leave entry removed.');
       void queryClient.invalidateQueries({ queryKey: timeOffKey });
     },
-    onError: (err) => setActionError(getSchedulingErrorMessage(err)),
+    onError: (err) => notify.error(getSchedulingErrorMessage(err)),
   });
 
   const isBusy = createMutation.isPending || deleteMutation.isPending;
@@ -88,9 +86,6 @@ export function DoctorTimeOffWorkspace() {
         )}
       </div>
 
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
-      {actionError && <Alert variant="danger">{actionError}</Alert>}
-
       <section className="space-y-4 rounded-lg border border-border bg-surface p-5 sm:p-6">
         <h2 className="text-lg font-semibold tracking-tight text-text-primary">Add leave</h2>
         <TimeOffForm
@@ -98,13 +93,9 @@ export function DoctorTimeOffWorkspace() {
           branches={branchesQuery.data?.branches ?? []}
           clinicTimezone={timeOffQuery.data?.clinicTimezone}
           disabled={isBusy}
-          onSubmit={async (input) => {
-            setSuccessMessage(null);
-            setActionError(null);
-            return createMutation.mutateAsync(input);
-          }}
+          onSubmit={async (input) => createMutation.mutateAsync(input)}
           onCreated={(res) => {
-            setSuccessMessage(
+            notify.success(
               res.cancelledAppointmentCount > 0
                 ? `Leave saved and ${res.cancelledAppointmentCount} affected appointment(s) cancelled.`
                 : 'Leave entry saved.',
@@ -129,8 +120,6 @@ export function DoctorTimeOffWorkspace() {
           emptyMessage="No leave entries scheduled yet."
           disabled={isBusy}
           onDelete={(id) => {
-            setSuccessMessage(null);
-            setActionError(null);
             deleteMutation.mutate(id);
           }}
         />

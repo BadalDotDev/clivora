@@ -107,12 +107,10 @@ export function DoctorVideoPage({ appointmentId }: { appointmentId: string }) {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-text-primary">
             Video consultation
           </h1>
-          <p className="text-sm text-text-secondary">
-            Conduct your scheduled virtual appointment securely.
-          </p>
+          <p className="text-sm text-text-secondary">Conduct your scheduled virtual appointment.</p>
         </div>
         <Link
           href={`/doctor/appointments?selected=${encodeURIComponent(appointmentId)}`}

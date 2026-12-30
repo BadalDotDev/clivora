@@ -68,16 +68,22 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
   }
 
   return (
-    <div className="space-y-6 rounded-lg border border-border bg-surface p-5 shadow-sm sm:p-6">
+    <div className="space-y-6 rounded-xl border border-border bg-surface p-5 shadow-sm sm:p-6">
       <header className="space-y-3 border-b border-border pb-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
-              {clinic.name}
-            </h1>
-            <p className="text-sm text-text-secondary">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl">
+                {clinic.name}
+              </h1>
+              {clinic.isDemo && (
+                <span className="inline-flex items-center rounded-full bg-brand-subtle px-2.5 py-0.5 text-xs font-semibold text-text-primary">
+                  Demo clinic
+                </span>
+              )}
+            </div>
+            <p className="font-mono text-xs text-text-secondary sm:text-sm">
               {clinic.timezone} · {getPaymentModeLabel(clinic.paymentMode)}
-              {clinic.isDemo ? ' · Demo clinic' : ''}
             </p>
           </div>
           <Link href="/book" className={BOOKING_BACK_LINK_CLASS}>

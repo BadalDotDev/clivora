@@ -2,6 +2,7 @@
 
 import type { ClinicAppointmentsQuery } from '@clivora/shared';
 import { useEffect, useState } from 'react';
+import { notify } from '@/components/ui/toast';
 import { getAppointmentErrorMessage } from '../services/appointment-errors';
 import { getTodayLocalDate } from '../utils/appointment-display.utils';
 import type { FilterPreset } from './appointment-filters';
@@ -67,13 +68,16 @@ export function useAppointmentsWorkspaceState(timezone: string) {
     setActionError(null);
     try {
       const res = await fn();
-      setSuccessMessage(
-        res.refundRequired
-          ? `${successText} Refund review required — no refund has been processed.`
-          : successText,
-      );
+      const message = res.refundRequired
+        ? `${successText} Refund review required — no refund has been processed.`
+        : successText;
+      if (res.refundRequired) {
+        notify.warning(message);
+      } else {
+        notify.success(message);
+      }
     } catch (error) {
-      setActionError(getAppointmentErrorMessage(error));
+      notify.error(getAppointmentErrorMessage(error));
     }
   }
 

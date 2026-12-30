@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { AvailabilityEditor } from '@/features/scheduling/components/availability-editor';
 import { schedulingKeys } from '@/features/scheduling/queries/scheduling-keys';
@@ -23,7 +24,6 @@ export function DoctorAvailabilityWorkspace() {
     status === 'authenticated' && user?.role === 'doctor' && Boolean(clinicId && userId);
   const queryClient = useQueryClient();
   const [savedVersion, setSavedVersion] = useState(0);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const branchesKey =
     clinicId && userId
@@ -53,7 +53,7 @@ export function DoctorAvailabilityWorkspace() {
       queryClient.setQueryData(availabilityKey, data);
       void queryClient.invalidateQueries({ queryKey: availabilityKey });
       setSavedVersion((v) => v + 1);
-      setSuccessMessage('Weekly availability schedule was saved.');
+      notify.success('Weekly availability schedule was saved.');
     },
   });
 
@@ -88,7 +88,6 @@ export function DoctorAvailabilityWorkspace() {
         )}
       </div>
 
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
       {isLoading && (
         <section
           role="status"
@@ -121,7 +120,6 @@ export function DoctorAvailabilityWorkspace() {
             branches={branchesQuery.data.branches}
             isBusy={saveMutation.isPending || isRefreshing}
             onSave={async (input) => {
-              setSuccessMessage(null);
               await saveMutation.mutateAsync(input);
             }}
           />

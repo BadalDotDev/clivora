@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useBranchesQuery } from '@/features/branches/hooks/use-branches-query';
 import { useDoctorBranchesQuery } from '@/features/doctors/hooks/use-doctor-assignments-query';
@@ -22,7 +23,6 @@ export function ClinicDoctorAvailabilityPanel({ doctor }: { doctor: DoctorRespon
   const enabled = status === 'authenticated' && user?.role === 'clinic_admin' && clinicId !== null;
   const queryClient = useQueryClient();
   const [savedVersion, setSavedVersion] = useState(0);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const branchesQuery = useBranchesQuery();
   const assignedQuery = useDoctorBranchesQuery(doctor.id);
@@ -43,7 +43,7 @@ export function ClinicDoctorAvailabilityPanel({ doctor }: { doctor: DoctorRespon
       queryClient.setQueryData(availabilityKey, data);
       void queryClient.invalidateQueries({ queryKey: availabilityKey });
       setSavedVersion((v) => v + 1);
-      setSuccessMessage('Doctor availability schedule was saved.');
+      notify.success('Doctor availability schedule was saved.');
     },
   });
 
@@ -100,14 +100,12 @@ export function ClinicDoctorAvailabilityPanel({ doctor }: { doctor: DoctorRespon
           added.
         </Alert>
       )}
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
       <AvailabilityEditor
         key={`${doctor.id}:${savedVersion}`}
         initialRules={availabilityQuery.data?.rules ?? []}
         branches={assignedBranches}
         isBusy={saveMutation.isPending}
         onSave={async (input) => {
-          setSuccessMessage(null);
           await saveMutation.mutateAsync(input);
         }}
       />

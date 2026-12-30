@@ -2,6 +2,7 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useState, type ReactNode } from 'react';
+import { AppToaster } from '@/components/ui/toast';
 import { createQueryClient } from '@/lib/query/query-client';
 import { AuthProvider } from '@/providers/auth-provider';
 
@@ -24,7 +25,10 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider onSessionReset={handleSessionReset}>{children}</AuthProvider>
+      <AuthProvider onSessionReset={handleSessionReset}>
+        {children}
+        <AppToaster />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

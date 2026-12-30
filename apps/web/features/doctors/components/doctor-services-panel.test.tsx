@@ -17,6 +17,7 @@ import {
 } from '@/features/doctors/services/doctors.service';
 import { listServices } from '@/features/services/services/services.service';
 import { ApiError } from '@/lib/api/api-error';
+import { AppToaster, notify } from '@/components/ui/toast';
 import { AuthContext, type AuthContextValue } from '@/providers/auth-provider';
 import { DoctorServicesPanel } from './doctor-services-panel';
 
@@ -152,6 +153,7 @@ function renderPanel(props: Partial<ComponentProps<typeof DoctorServicesPanel>> 
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={authValue}>
         <DoctorServicesPanel doctor={activeDoctor} {...props} />
+        <AppToaster />
       </AuthContext.Provider>
     </QueryClientProvider>,
   );
@@ -168,6 +170,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  notify.dismissAll();
   cleanup();
 });
 
@@ -270,8 +273,8 @@ describe('DoctorServicesPanel', () => {
         { pricePaise: 1999, visitTypes: ['in_clinic'] },
       ),
     );
-    expect(screen.getByRole('status').textContent).toBe(
-      '"ECG Test" was assigned to "Dr. Asha Rao".',
+    await waitFor(() =>
+      expect(screen.getByText('"ECG Test" was assigned to "Dr. Asha Rao".')).toBeTruthy(),
     );
   });
 
@@ -348,11 +351,11 @@ describe('DoctorServicesPanel', () => {
         generalService.id,
       ),
     );
-    expect(
-      screen
-        .getByText('"General Consultation" was removed from "Dr. Asha Rao".')
-        .getAttribute('role'),
-    ).toBe('status');
+    await waitFor(() =>
+      expect(
+        screen.getByText('"General Consultation" was removed from "Dr. Asha Rao".'),
+      ).toBeTruthy(),
+    );
   });
 
   it('prevents duplicate remove and upsert submissions and surfaces safe mutation errors', async () => {
@@ -409,9 +412,9 @@ describe('DoctorServicesPanel', () => {
 
     rejectRemove(new ApiError(404, 'doctor_service_not_found'));
     await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toBe(
-        'This service assignment could not be found. Refresh and try again.',
-      ),
+      expect(
+        screen.getByText('This service assignment could not be found. Refresh and try again.'),
+      ).toBeTruthy(),
     );
   });
 
@@ -439,11 +442,11 @@ describe('DoctorServicesPanel', () => {
         inactiveAssignedService.id,
       ),
     );
-    expect(
-      screen
-        .getByText('"Legacy Teleconsult" was removed from "Dr. Asha Rao".')
-        .getAttribute('role'),
-    ).toBe('status');
+    await waitFor(() =>
+      expect(
+        screen.getByText('"Legacy Teleconsult" was removed from "Dr. Asha Rao".'),
+      ).toBeTruthy(),
+    );
   });
 
   it('displays both safe error messages when services and assignments refetch fail together', async () => {

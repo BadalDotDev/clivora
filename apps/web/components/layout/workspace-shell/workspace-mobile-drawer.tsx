@@ -1,5 +1,6 @@
 'use client';
 
+import { X } from 'lucide-react';
 import { useEffect, useRef, type RefObject } from 'react';
 import { WorkspaceAccountMenu } from '@/components/layout/workspace-shell/workspace-account-menu';
 import type { NavItem } from '@/components/layout/workspace-shell/workspace-navigation';
@@ -13,24 +14,6 @@ const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), [tabindex]:not([tab
 
 const closeButtonClasses =
   'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
-
-function CloseIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  );
-}
 
 type WorkspaceMobileDrawerProps = {
   isOpen: boolean;
@@ -177,7 +160,7 @@ export function WorkspaceMobileDrawer({
             onClick={() => onClose({ restoreFocus: true })}
             className={closeButtonClasses}
           >
-            <CloseIcon />
+            <X size={20} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 

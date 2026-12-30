@@ -3,6 +3,7 @@ import type { DoctorResponse } from '@clivora/shared';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { notify } from '@/components/ui/toast';
 import { listBranches } from '@/features/branches/services/branches.service';
 import {
   listDoctorBranches,
@@ -72,6 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  notify.dismissAll();
   cleanup();
 });
 
@@ -163,9 +165,7 @@ describe('DoctorsWorkspace', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
-      expect(screen.getAllByRole('status').map((el) => el.textContent)).toEqual([
-        'Doctor "Dr. Asha Rao" profile was updated.',
-      ]),
+      expect(screen.getByText('Doctor "Dr. Asha Rao" profile was updated.')).toBeTruthy(),
     );
     expect(screen.queryByRole('heading', { name: 'Manage Dr. Asha Rao' })).toBeNull();
   });

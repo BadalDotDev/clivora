@@ -84,10 +84,10 @@ export function PatientVideoPage({ clinicSlug }: { clinicSlug: string }) {
   }, [inCall, session.consultation?.status, leaveCall]);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-4xl space-y-5">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
-          Virtual consultation
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-text-primary">
+          Video consultation
         </h1>
         <p className="text-sm text-text-secondary">
           Join your appointment video room. Keep this tab open during your consultation.
@@ -153,6 +153,6 @@ export function PatientVideoPage({ clinicSlug }: { clinicSlug: string }) {
           }}
         />
       )}
-    </main>
+    </div>
   );
 }

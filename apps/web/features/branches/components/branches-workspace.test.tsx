@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppToaster, notify } from '@/components/ui/toast';
 import { branchKeys } from '@/features/branches/queries/branch-keys';
 import {
   createBranch,
@@ -78,6 +79,7 @@ function renderWorkspace() {
       <QueryClientProvider client={queryClient}>
         <AuthContext.Provider value={authValue}>
           <BranchesWorkspace />
+          <AppToaster />
         </AuthContext.Provider>
       </QueryClientProvider>,
     ),
@@ -91,7 +93,10 @@ beforeEach(() => {
   updateBranchMock.mockResolvedValue({ branch: branchA });
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  notify.dismissAll();
+  cleanup();
+});
 
 describe('BranchesWorkspace — list, create, and edit', () => {
   it('shows loading state and renders loaded branches', async () => {
@@ -158,9 +163,7 @@ describe('BranchesWorkspace — list, create, and edit', () => {
     const form = screen.getByRole('region', { name: 'Create branch' });
     await user.click(form.querySelector('button[type="submit"]') as HTMLButtonElement);
 
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe('Branch "MG Road" was created.'),
-    );
+    await waitFor(() => expect(screen.getByText('Branch "MG Road" was created.')).toBeTruthy());
     expect(createBranchMock).toHaveBeenCalledWith(mockAuthenticatedRequest, {
       name: 'MG Road',
       address: '12 MG Road',
@@ -221,9 +224,7 @@ describe('BranchesWorkspace — list, create, and edit', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
-        'Branch "Indiranagar Branch" was updated.',
-      ),
+      expect(screen.getByText('Branch "Indiranagar Branch" was updated.')).toBeTruthy(),
     );
     expect(updateBranchMock).toHaveBeenCalledWith(mockAuthenticatedRequest, branchA.id, {
       city: 'Mysuru',

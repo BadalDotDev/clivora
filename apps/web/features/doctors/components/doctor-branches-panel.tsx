@@ -8,6 +8,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { useBranchesQuery } from '@/features/branches/hooks/use-branches-query';
 import { getBranchErrorMessage } from '@/features/branches/services/branches.service';
 import { DoctorBranchesList } from '@/features/doctors/components/doctor-branches-list';
@@ -40,7 +41,6 @@ export function DoctorBranchesPanel({
 
   const [trackedDoctorId, setTrackedDoctorId] = useState(doctor.id);
   const [draftBranchIds, setDraftBranchIds] = useState<string[] | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -53,7 +53,6 @@ export function DoctorBranchesPanel({
   if (trackedDoctorId !== doctor.id) {
     setTrackedDoctorId(doctor.id);
     setDraftBranchIds(null);
-    setSuccessMessage(null);
     setFormError(null);
     setIsSubmitting(false);
     currentDoctorIdRef.current = doctor.id;
@@ -111,7 +110,6 @@ export function DoctorBranchesPanel({
     if (controlsDisabled) return;
     if (!assignedIdSet.has(branch.id) && (!branch.isActive || !doctor.isActive)) return;
 
-    setSuccessMessage(null);
     setFormError(null);
     const current = draftBranchIds ?? assignedIds;
     setDraftBranchIds(
@@ -127,7 +125,6 @@ export function DoctorBranchesPanel({
       return;
     }
 
-    setSuccessMessage(null);
     setFormError(null);
 
     const nextBranchIds = draftBranchIds ?? assignedIds;
@@ -161,11 +158,13 @@ export function DoctorBranchesPanel({
 
       if (!isCurrentSubmission()) return;
       setDraftBranchIds(null);
-      setSuccessMessage(`Branch assignments for "${displayName}" were saved.`);
+      notify.success(`Branch assignments for "${displayName}" were saved.`);
       onSaved?.(response.branches.map((item) => item.branchId));
     } catch (error) {
       if (!isCurrentSubmission()) return;
-      setFormError(getDoctorErrorMessage(error));
+      const message = getDoctorErrorMessage(error);
+      setFormError(message);
+      notify.error(message);
     } finally {
       if (isCurrentSubmission()) {
         submittingRef.current = false;
@@ -220,7 +219,6 @@ export function DoctorBranchesPanel({
 
   return (
     <div className="space-y-4">
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
       {formError && <Alert variant="danger">{formError}</Alert>}
       {refreshWarningMessage && (
         <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">

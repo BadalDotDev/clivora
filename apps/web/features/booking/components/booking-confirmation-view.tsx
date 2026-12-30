@@ -27,20 +27,31 @@ export function BookingConfirmationView({
   return (
     <section
       aria-labelledby="booking-confirmed-heading"
-      className="space-y-5 rounded-lg border border-border bg-surface p-5 shadow-sm sm:p-6"
+      className="space-y-5 rounded-xl border border-brand/25 bg-brand-subtle/40 p-5 shadow-sm sm:p-6"
     >
-      <div className="space-y-2">
-        <h2 id="booking-confirmed-heading" className="text-xl font-semibold text-text-primary">
-          {alreadyConfirmed ? 'Appointment already confirmed' : 'Appointment confirmed'}
-        </h2>
-        <Alert variant="success">
-          {alreadyConfirmed
-            ? 'This appointment was already confirmed. Your booking summary is shown below.'
-            : 'Your appointment is confirmed. Keep your booking reference for your visit.'}
-        </Alert>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1.5">
+          <h2
+            id="booking-confirmed-heading"
+            className="font-display text-2xl font-semibold text-text-primary"
+          >
+            {alreadyConfirmed ? 'Appointment already confirmed' : 'Appointment confirmed'}
+          </h2>
+          <Alert variant="success">
+            {alreadyConfirmed
+              ? 'This appointment was already confirmed. Your booking summary is shown below.'
+              : 'Your appointment is confirmed. Keep your booking reference for your visit.'}
+          </Alert>
+        </div>
+        <div className="rounded-lg border border-border bg-surface px-3.5 py-2 text-right">
+          <p className="text-xs font-medium text-text-secondary">Booking ref</p>
+          <p className="font-mono text-base font-semibold text-brand tabular-nums">
+            {bookingReference}
+          </p>
+        </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-surface-muted/40 p-4">
+      <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
         <AppointmentDetailsList
           clinic={clinic}
           branchId={booking.branchId}
@@ -52,7 +63,6 @@ export function BookingConfirmationView({
           pricePaise={booking.pricePaise}
           paymentMode={booking.paymentMode}
           paymentStatus={booking.paymentStatus}
-          bookingReference={bookingReference}
         />
       </div>
 
@@ -63,17 +73,13 @@ export function BookingConfirmationView({
       <div className="space-y-2 text-sm text-text-secondary">
         <p>
           A confirmation email with a calendar invite may be sent to your verified email address.
-          Delivery is not guaranteed in this demo environment.
-        </p>
-        <p className="text-xs">
-          Portfolio demo booking — synthetic data only. Do not enter real medical information.
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <Link
           href={bookAnotherHref}
-          className="inline-flex h-10 items-center justify-center rounded-md bg-brand px-4 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           Book another appointment
         </Link>

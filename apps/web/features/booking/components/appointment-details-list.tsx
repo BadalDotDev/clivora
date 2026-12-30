@@ -81,9 +81,12 @@ export function AppointmentDetailsList({
       </div>
       <div>
         <dt className="text-xs font-medium text-text-secondary">Date &amp; time</dt>
-        <dd className="text-text-primary">
-          {formatClinicDateHeading(start.date)} · {formatLocalTime(start)} – {formatLocalTime(end)}{' '}
-          ({clinic.timezone})
+        <dd className="font-mono text-xs text-text-primary tabular-nums sm:text-sm">
+          <span className="whitespace-nowrap">{formatClinicDateHeading(start.date)}</span> ·{' '}
+          <span className="whitespace-nowrap">
+            {formatLocalTime(start)}–{formatLocalTime(end)}
+          </span>{' '}
+          <span className="whitespace-nowrap text-text-secondary">({clinic.timezone})</span>
         </dd>
       </div>
       <div>

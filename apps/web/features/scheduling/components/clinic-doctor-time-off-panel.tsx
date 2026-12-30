@@ -2,8 +2,8 @@
 
 import type { CreateDoctorTimeOffInput, DoctorResponse } from '@clivora/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
+import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useBranchesQuery } from '@/features/branches/hooks/use-branches-query';
 import { useClinicSettingsQuery } from '@/features/clinic-settings/hooks/use-clinic-settings-query';
@@ -23,8 +23,6 @@ export function ClinicDoctorTimeOffPanel({ doctor }: { doctor: DoctorResponse })
   const clinicId = user?.clinicId ?? null;
   const enabled = status === 'authenticated' && user?.role === 'clinic_admin' && clinicId !== null;
   const queryClient = useQueryClient();
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const branchesQuery = useBranchesQuery();
   const assignedQuery = useDoctorBranchesQuery(doctor.id);
@@ -48,10 +46,10 @@ export function ClinicDoctorTimeOffPanel({ doctor }: { doctor: DoctorResponse })
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteClinicDoctorTimeOff(authenticatedRequest, doctor.id, id),
     onSuccess: () => {
-      setSuccessMessage('Leave entry removed.');
+      notify.success('Leave entry removed.');
       void queryClient.invalidateQueries({ queryKey: timeOffKey });
     },
-    onError: (err) => setActionError(getSchedulingErrorMessage(err)),
+    onError: (err) => notify.error(getSchedulingErrorMessage(err)),
   });
 
   const allBranches = (branchesQuery.data?.branches ?? []).map((b) => ({
@@ -66,9 +64,6 @@ export function ClinicDoctorTimeOffPanel({ doctor }: { doctor: DoctorResponse })
 
   return (
     <div className="space-y-5">
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
-      {actionError && <Alert variant="danger">{actionError}</Alert>}
-
       <div className="space-y-3 rounded-md border border-border bg-surface-muted/30 p-4">
         <h3 className="text-sm font-semibold text-text-primary">Add doctor leave</h3>
         <TimeOffForm
@@ -76,13 +71,9 @@ export function ClinicDoctorTimeOffPanel({ doctor }: { doctor: DoctorResponse })
           branches={assignedBranches}
           clinicTimezone={settingsQuery.data?.clinic.timezone}
           disabled={isBusy}
-          onSubmit={async (input) => {
-            setSuccessMessage(null);
-            setActionError(null);
-            return createMutation.mutateAsync(input);
-          }}
+          onSubmit={async (input) => createMutation.mutateAsync(input)}
           onCreated={(res) => {
-            setSuccessMessage(
+            notify.success(
               res.cancelledAppointmentCount > 0
                 ? `Leave saved and ${res.cancelledAppointmentCount} affected appointment(s) cancelled.`
                 : 'Leave entry saved.',
@@ -104,8 +95,6 @@ export function ClinicDoctorTimeOffPanel({ doctor }: { doctor: DoctorResponse })
           emptyMessage="No leave entries scheduled for this doctor."
           disabled={isBusy}
           onDelete={(id) => {
-            setSuccessMessage(null);
-            setActionError(null);
             deleteMutation.mutate(id);
           }}
         />

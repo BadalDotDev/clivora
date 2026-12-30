@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { notify } from '@/components/ui/toast';
 import {
   createService,
   listServices,
@@ -32,7 +33,10 @@ beforeEach(() => {
   updateServiceMock.mockResolvedValue({ service: activeService });
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  notify.dismissAll();
+  cleanup();
+});
 
 describe('ServicesWorkspace editing and status actions', () => {
   it('clears nullable category on edit and surfaces 409 service_visit_type_conflict safely', async () => {
@@ -90,17 +94,13 @@ describe('ServicesWorkspace editing and status actions', () => {
       screen.getByRole('button', { name: 'Confirm deactivate General Consultation' }),
     );
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
-        'Service "General Consultation" was deactivated.',
-      ),
+      expect(screen.getByText('Service "General Consultation" was deactivated.')).toBeTruthy(),
     );
 
     await user.click(screen.getByRole('button', { name: 'Reactivate Legacy Checkup' }));
     await user.click(screen.getByRole('button', { name: 'Confirm reactivate Legacy Checkup' }));
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
-        'Service "Legacy Checkup" was reactivated.',
-      ),
+      expect(screen.getByText('Service "Legacy Checkup" was reactivated.')).toBeTruthy(),
     );
   });
 });

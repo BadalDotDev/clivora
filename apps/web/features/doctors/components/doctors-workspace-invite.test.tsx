@@ -62,9 +62,7 @@ describe('DoctorsWorkspace invitation panel', () => {
     await user.click(screen.getByRole('button', { name: 'Send invitation' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe(
-        'Doctor invitation sent to new.doctor@clivora.test.',
-      );
+      expect(screen.getByText('Doctor invitation sent to new.doctor@clivora.test.')).toBeTruthy();
     });
     expect(createDoctorInviteMock).toHaveBeenCalledWith(mockAuthenticatedRequest, {
       email: 'new.doctor@clivora.test',

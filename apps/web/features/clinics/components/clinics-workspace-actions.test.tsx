@@ -85,7 +85,7 @@ describe('ClinicsWorkspace pending actions', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe('Clinic "Northside Clinic" was created.');
+      expect(screen.getByText('Clinic "Northside Clinic" was created.')).toBeTruthy();
     });
   });
 

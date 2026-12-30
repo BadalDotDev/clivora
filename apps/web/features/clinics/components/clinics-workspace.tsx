@@ -4,6 +4,7 @@ import type { ClinicResponse, CreateClinicInput, UpdateClinicInput } from '@cliv
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { ClinicList } from '@/features/clinics/components/clinic-list';
 import {
   ClinicWorkspacePanel,
@@ -22,7 +23,6 @@ export function ClinicsWorkspace() {
   const updateClinicMutation = useUpdateClinicMutation();
 
   const [panelMode, setPanelMode] = useState<ClinicPanelMode>({ type: 'closed' });
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const activePanelKey =
@@ -53,27 +53,24 @@ export function ClinicsWorkspace() {
 
   function openPanel(next: ClinicPanelMode) {
     if (disableActions) return;
-    setSuccessMessage(null);
     setPanelMode(next);
   }
 
   async function handleCreateSubmit(input: CreateClinicInput): Promise<void> {
-    setSuccessMessage(null);
     const { clinic } = await createClinicMutation.mutateAsync(input);
     setPanelMode({ type: 'closed' });
-    setSuccessMessage(`Clinic "${clinic.name}" was created.`);
+    notify.success(`Clinic "${clinic.name}" was created.`);
   }
 
   async function handleUpdateSubmit(clinicId: string, input: UpdateClinicInput): Promise<void> {
-    setSuccessMessage(null);
     const { clinic } = await updateClinicMutation.mutateAsync({ clinicId, input });
     setPanelMode({ type: 'closed' });
-    setSuccessMessage(`Clinic "${clinic.name}" was updated.`);
+    notify.success(`Clinic "${clinic.name}" was updated.`);
   }
 
   function handleInviteSent(clinicName: string, email: string) {
     setPanelMode({ type: 'closed' });
-    setSuccessMessage(`Clinic administrator invitation sent to ${email} for "${clinicName}".`);
+    notify.success(`Clinic administrator invitation sent to ${email} for "${clinicName}".`);
   }
 
   return (
@@ -94,7 +91,6 @@ export function ClinicsWorkspace() {
         </Button>
       </div>
 
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
       {refreshWarning && (
         <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">
           <span>{refreshWarning}</span>

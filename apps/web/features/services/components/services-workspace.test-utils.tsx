@@ -2,6 +2,7 @@ import type { AuthUser, ServiceResponse } from '@clivora/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { vi } from 'vitest';
+import { AppToaster } from '@/components/ui/toast';
 import { AuthContext, type AuthContextValue } from '@/providers/auth-provider';
 import { ServicesWorkspace } from './services-workspace';
 
@@ -56,6 +57,7 @@ export function renderServicesWorkspace() {
         }}
       >
         <ServicesWorkspace />
+        <AppToaster />
       </AuthContext.Provider>
     </QueryClientProvider>,
   );

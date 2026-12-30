@@ -4,6 +4,7 @@ import type { CreateServiceInput, ServiceResponse, UpdateServiceInput } from '@c
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import {
   ServiceFormPanel,
   type ServicePanelMode,
@@ -21,8 +22,6 @@ export function ServicesWorkspace() {
   const createMutation = useCreateServiceMutation();
   const updateMutation = useUpdateServiceMutation();
   const [panelMode, setPanelMode] = useState<ServicePanelMode>({ type: 'closed' });
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const mutationInFlightRef = useRef(false);
 
@@ -47,19 +46,13 @@ export function ServicesWorkspace() {
       ? `The service list could not be refreshed. ${getServiceErrorMessage(servicesQuery.error)}`
       : null;
 
-  function clearFeedback() {
-    setSuccessMessage(null);
-    setActionError(null);
-  }
-
   async function handleCreateSubmit(input: CreateServiceInput): Promise<void> {
     if (mutationInFlightRef.current) return;
     mutationInFlightRef.current = true;
-    clearFeedback();
     try {
       const { service } = await createMutation.mutateAsync(input);
       setPanelMode({ type: 'closed' });
-      setSuccessMessage(`Service "${service.name}" was created.`);
+      notify.success(`Service "${service.name}" was created.`);
     } finally {
       mutationInFlightRef.current = false;
     }
@@ -68,11 +61,10 @@ export function ServicesWorkspace() {
   async function handleUpdateSubmit(serviceId: string, input: UpdateServiceInput): Promise<void> {
     if (mutationInFlightRef.current) return;
     mutationInFlightRef.current = true;
-    clearFeedback();
     try {
       const { service } = await updateMutation.mutateAsync({ serviceId, input });
       setPanelMode({ type: 'closed' });
-      setSuccessMessage(`Service "${service.name}" was updated.`);
+      notify.success(`Service "${service.name}" was updated.`);
     } finally {
       mutationInFlightRef.current = false;
     }
@@ -81,19 +73,18 @@ export function ServicesWorkspace() {
   async function handleSetActive(service: ServiceResponse, isActive: boolean): Promise<void> {
     if (mutationInFlightRef.current || disableActions) return;
     mutationInFlightRef.current = true;
-    clearFeedback();
     try {
       const { service: updated } = await updateMutation.mutateAsync({
         serviceId: service.id,
         input: { isActive },
       });
-      setSuccessMessage(
+      notify.success(
         isActive
           ? `Service "${updated.name}" was reactivated.`
           : `Service "${updated.name}" was deactivated.`,
       );
     } catch (error) {
-      setActionError(getServiceErrorMessage(error));
+      notify.error(getServiceErrorMessage(error));
     } finally {
       mutationInFlightRef.current = false;
     }
@@ -113,7 +104,6 @@ export function ServicesWorkspace() {
           disabled={disableActions || panelMode.type === 'create'}
           onClick={() => {
             if (disableActions) return;
-            clearFeedback();
             setPanelMode({ type: 'create' });
           }}
         >
@@ -121,8 +111,6 @@ export function ServicesWorkspace() {
         </Button>
       </div>
 
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
-      {actionError && <Alert variant="danger">{actionError}</Alert>}
       {refreshWarning && (
         <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">
           <span>{refreshWarning}</span>
@@ -178,7 +166,6 @@ export function ServicesWorkspace() {
           onRetry={() => void servicesQuery.refetch()}
           onEdit={(service) => {
             if (disableActions) return;
-            clearFeedback();
             setPanelMode({ type: 'edit', service });
           }}
           onSetActive={(service, isActive) => void handleSetActive(service, isActive)}

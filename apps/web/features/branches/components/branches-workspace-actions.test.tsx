@@ -10,6 +10,7 @@ import {
   updateBranch,
 } from '@/features/branches/services/branches.service';
 import { ApiError } from '@/lib/api/api-error';
+import { AppToaster, notify } from '@/components/ui/toast';
 import { AuthContext, type AuthContextValue } from '@/providers/auth-provider';
 import { BranchesWorkspace } from './branches-workspace';
 
@@ -75,6 +76,7 @@ function renderWorkspace(authOverrides: Partial<AuthContextValue> = {}) {
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={authValue}>
         <BranchesWorkspace />
+        <AppToaster />
       </AuthContext.Provider>
     </QueryClientProvider>,
   );
@@ -87,7 +89,10 @@ beforeEach(() => {
   updateBranchMock.mockResolvedValue({ branch: { ...activeBranch, isActive: false } });
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  notify.dismissAll();
+  cleanup();
+});
 
 describe('BranchesWorkspace — status actions, refresh, and lifecycle', () => {
   it('deactivates via inline confirmation and reactivates without confirmation', async () => {
@@ -136,11 +141,11 @@ describe('BranchesWorkspace — status actions, refresh, and lifecycle', () => {
     await user.click(screen.getByRole('button', { name: 'Deactivate Indiranagar Branch' }));
     await user.click(screen.getByRole('button', { name: 'Confirm deactivate Indiranagar Branch' }));
     await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toBe(
-        'The selected branch could not be found. Refresh the list and try again.',
-      ),
+      expect(
+        screen.getByText('The selected branch could not be found. Refresh the list and try again.'),
+      ).toBeTruthy(),
     );
-    expect(screen.queryByText(/was reactivated/)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/was reactivated/)).toBeNull());
   });
 
   it('preserves saved branch and shows neutral warning when post-save refresh fails', async () => {
@@ -280,9 +285,9 @@ describe('BranchesWorkspace — status actions, refresh, and lifecycle', () => {
 
     rejectCreate(new ApiError(500, 'internal_error'));
     await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toBe(
-        'The server is temporarily unavailable. Please try again in a moment.',
-      ),
+      expect(
+        screen.getByText('The server is temporarily unavailable. Please try again in a moment.'),
+      ).toBeTruthy(),
     );
 
     // Guard must be released after rejection so row actions work again.

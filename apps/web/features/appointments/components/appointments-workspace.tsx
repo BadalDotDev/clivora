@@ -1,6 +1,5 @@
 'use client';
 
-import { Alert } from '@/components/ui/alert';
 import { useBranchesQuery } from '@/features/branches/hooks/use-branches-query';
 import { useClinicSettingsQuery } from '@/features/clinic-settings/hooks/use-clinic-settings-query';
 import { useDoctorsQuery } from '@/features/doctors/hooks/use-doctors-query';
@@ -66,9 +65,6 @@ export function AppointmentsWorkspace() {
         isError={overviewQuery.isError}
         error={overviewQuery.error}
       />
-
-      {state.successMessage && <Alert variant="success">{state.successMessage}</Alert>}
-      {state.actionError && <Alert variant="danger">{state.actionError}</Alert>}
 
       <AppointmentFilters
         query={state.query}

@@ -4,6 +4,7 @@ import type { BranchResponse, CreateBranchInput, UpdateBranchInput } from '@cliv
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { BranchForm } from '@/features/branches/components/branch-form';
 import { BranchList } from '@/features/branches/components/branch-list';
 import {
@@ -21,8 +22,6 @@ export function BranchesWorkspace() {
   const updateBranchMutation = useUpdateBranchMutation();
 
   const [panelMode, setPanelMode] = useState<PanelMode>({ type: 'closed' });
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const mutationInFlightRef = useRef(false);
@@ -54,20 +53,13 @@ export function BranchesWorkspace() {
       ? `The branch list could not be refreshed. ${getBranchErrorMessage(branchesQuery.error)}`
       : null;
 
-  function clearFeedback() {
-    setSuccessMessage(null);
-    setActionError(null);
-  }
-
   function handleOpenCreate() {
     if (disableActions) return;
-    clearFeedback();
     setPanelMode({ type: 'create' });
   }
 
   function handleOpenEdit(branch: BranchResponse) {
     if (disableActions) return;
-    clearFeedback();
     setPanelMode({ type: 'edit', branch });
   }
 
@@ -80,12 +72,11 @@ export function BranchesWorkspace() {
     if (mutationInFlightRef.current) return;
 
     mutationInFlightRef.current = true;
-    clearFeedback();
 
     try {
       const { branch } = await createBranchMutation.mutateAsync(input);
       setPanelMode({ type: 'closed' });
-      setSuccessMessage(`Branch "${branch.name}" was created.`);
+      notify.success(`Branch "${branch.name}" was created.`);
     } finally {
       mutationInFlightRef.current = false;
     }
@@ -95,12 +86,11 @@ export function BranchesWorkspace() {
     if (mutationInFlightRef.current) return;
 
     mutationInFlightRef.current = true;
-    clearFeedback();
 
     try {
       const { branch } = await updateBranchMutation.mutateAsync({ branchId, input });
       setPanelMode({ type: 'closed' });
-      setSuccessMessage(`Branch "${branch.name}" was updated.`);
+      notify.success(`Branch "${branch.name}" was updated.`);
     } finally {
       mutationInFlightRef.current = false;
     }
@@ -110,20 +100,20 @@ export function BranchesWorkspace() {
     if (mutationInFlightRef.current || disableActions) return;
 
     mutationInFlightRef.current = true;
-    clearFeedback();
 
     try {
       const { branch: updated } = await updateBranchMutation.mutateAsync({
         branchId: branch.id,
         input: { isActive },
       });
-      setSuccessMessage(
+      notify.success(
         isActive
           ? `Branch "${updated.name}" was reactivated.`
           : `Branch "${updated.name}" was deactivated.`,
       );
     } catch (error) {
-      setActionError(getBranchErrorMessage(error));
+      notify.dismissAll();
+      notify.error(getBranchErrorMessage(error));
     } finally {
       mutationInFlightRef.current = false;
     }
@@ -149,9 +139,6 @@ export function BranchesWorkspace() {
           Create branch
         </Button>
       </div>
-
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
-      {actionError && <Alert variant="danger">{actionError}</Alert>}
 
       {refreshWarning && (
         <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppToaster, notify } from '@/components/ui/toast';
 import {
   getClinicSettings,
   updateClinicSettings,
@@ -85,6 +86,7 @@ function renderWorkspace(user: AuthUser = clinicAAdmin) {
       <QueryClientProvider client={queryClient}>
         <AuthContext.Provider value={makeAuthValue(user)}>
           <ClinicSettingsWorkspace />
+          <AppToaster />
         </AuthContext.Provider>
       </QueryClientProvider>,
     ),
@@ -97,7 +99,10 @@ beforeEach(() => {
   updateSettingsMock.mockResolvedValue({ clinic: clinicA });
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  notify.dismissAll();
+  cleanup();
+});
 
 describe('ClinicSettingsWorkspace draft preservation and tenant switches', () => {
   it('preserves unsaved edits when a save fails or a refresh returns a newer updatedAt', async () => {
@@ -134,21 +139,20 @@ describe('ClinicSettingsWorkspace draft preservation and tenant switches', () =>
       target: { value: 'Sunrise Updated' },
     });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe('Clinic settings were updated.'),
-    );
+    await waitFor(() => expect(screen.getByText('Clinic settings were updated.')).toBeTruthy());
 
     getSettingsMock.mockResolvedValueOnce({ clinic: clinicB });
     rerender(
       <QueryClientProvider client={queryClient}>
         <AuthContext.Provider value={makeAuthValue(clinicBAdmin)}>
           <ClinicSettingsWorkspace />
+          <AppToaster />
         </AuthContext.Provider>
       </QueryClientProvider>,
     );
 
     await waitFor(() => expect(screen.getByText('metro-care')).toBeTruthy());
-    expect(screen.queryByText('Clinic settings were updated.')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Clinic settings were updated.')).toBeNull());
     expect((screen.getByLabelText('Clinic name') as HTMLInputElement).value).toBe(
       'Metro Care Clinic',
     );

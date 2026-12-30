@@ -119,8 +119,6 @@ export function DoctorDashboard() {
           error={scheduleError}
         />
       </div>
-
-      <p className="text-xs text-text-secondary">Portfolio demo · Synthetic data only</p>
     </div>
   );
 }

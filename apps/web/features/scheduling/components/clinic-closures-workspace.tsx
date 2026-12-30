@@ -2,9 +2,9 @@
 
 import type { CreateClinicClosureInput } from '@clivora/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useBranchesQuery } from '@/features/branches/hooks/use-branches-query';
 import { useClinicSettingsQuery } from '@/features/clinic-settings/hooks/use-clinic-settings-query';
@@ -23,8 +23,6 @@ export function ClinicClosuresWorkspace() {
   const clinicId = user?.clinicId ?? null;
   const enabled = status === 'authenticated' && user?.role === 'clinic_admin' && clinicId !== null;
   const queryClient = useQueryClient();
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const branchesQuery = useBranchesQuery();
   const settingsQuery = useClinicSettingsQuery();
@@ -47,10 +45,10 @@ export function ClinicClosuresWorkspace() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteClinicClosure(authenticatedRequest, id),
     onSuccess: () => {
-      setSuccessMessage('Closure entry removed.');
+      notify.success('Closure entry removed.');
       void queryClient.invalidateQueries({ queryKey: closuresKey });
     },
-    onError: (err) => setActionError(getSchedulingErrorMessage(err)),
+    onError: (err) => notify.error(getSchedulingErrorMessage(err)),
   });
 
   const branches = (branchesQuery.data?.branches ?? []).map((b) => ({
@@ -84,9 +82,6 @@ export function ClinicClosuresWorkspace() {
         )}
       </div>
 
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
-      {actionError && <Alert variant="danger">{actionError}</Alert>}
-
       <section className="space-y-4 rounded-lg border border-border bg-surface p-5 sm:p-6">
         <h2 className="text-lg font-semibold tracking-tight text-text-primary">Add closure</h2>
         <TimeOffForm
@@ -94,13 +89,9 @@ export function ClinicClosuresWorkspace() {
           branches={branches}
           clinicTimezone={settingsQuery.data?.clinic.timezone}
           disabled={isBusy}
-          onSubmit={async (input) => {
-            setSuccessMessage(null);
-            setActionError(null);
-            return createMutation.mutateAsync(input);
-          }}
+          onSubmit={async (input) => createMutation.mutateAsync(input)}
           onCreated={(res) => {
-            setSuccessMessage(
+            notify.success(
               res.cancelledAppointmentCount > 0
                 ? `Closure saved and ${res.cancelledAppointmentCount} affected appointment(s) cancelled.`
                 : 'Closure entry saved.',
@@ -125,8 +116,6 @@ export function ClinicClosuresWorkspace() {
           emptyMessage="No clinic or branch closures scheduled yet."
           disabled={isBusy}
           onDelete={(id) => {
-            setSuccessMessage(null);
-            setActionError(null);
             deleteMutation.mutate(id);
           }}
         />
