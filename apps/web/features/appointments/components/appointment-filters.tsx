@@ -2,9 +2,8 @@
 
 import type { ClinicAppointmentsQuery } from '@clivora/shared';
 import { RefreshCw, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { getTodayLocalDate } from '../utils/appointment-display.utils';
+import { AppointmentFilterDateRange } from './appointment-filter-date-range';
 import { AppointmentFilterDropdowns } from './appointment-filter-dropdowns';
 
 export type FilterPreset = 'today' | 'upcoming' | 'all' | 'custom';
@@ -31,7 +30,6 @@ const PRESETS: ReadonlyArray<[FilterPreset, string]> = [
   ['upcoming', 'Upcoming'],
   ['all', 'All'],
 ];
-const DATE_CLS = 'h-9 w-[142px] rounded-lg px-2.5 text-xs';
 
 export function AppointmentFilters({
   query,
@@ -67,19 +65,19 @@ export function AppointmentFilters({
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
           />
-          <Input
+          <input
             id="appt-search"
             type="search"
             maxLength={100}
             value={searchDraft}
             placeholder="Search ref, patient, email, doctor…"
             onChange={(e) => onSearchDraftChange(e.target.value)}
-            className="h-9 rounded-lg pl-8 text-xs"
+            className="h-9 w-full rounded-lg border border-border bg-surface pl-8 pr-3 text-xs text-text-primary placeholder:text-text-muted transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
 
         <div
-          className="inline-flex items-center rounded-full border border-border bg-surface-muted/60 p-0.5"
+          className="inline-flex h-9 items-center rounded-full border border-border bg-surface-muted/60 p-0.5"
           role="group"
           aria-label="Date presets"
         >
@@ -100,17 +98,15 @@ export function AppointmentFilters({
           ))}
         </div>
 
-        <Button
+        <button
           type="button"
-          size="sm"
-          variant="outline"
           disabled={isFetching}
           onClick={onRefresh}
-          className="h-9 rounded-lg text-xs"
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:border-border-strong hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
           {isFetching ? 'Refreshing…' : 'Refresh'}
-        </Button>
+        </button>
         <button
           type="button"
           onClick={onClear}
@@ -121,33 +117,14 @@ export function AppointmentFilters({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
-        <label htmlFor="appt-date-from" className="sr-only">
-          From ({timezone})
-        </label>
-        <Input
-          id="appt-date-from"
-          type="date"
-          title={`From (${timezone})`}
-          value={query.dateFrom ?? ''}
-          max={query.dateTo ?? undefined}
-          onChange={(e) => update({ dateFrom: e.target.value || undefined })}
-          className={DATE_CLS}
-        />
-        <span className="text-xs text-text-muted" aria-hidden="true">
-          –
-        </span>
-        <label htmlFor="appt-date-to" className="sr-only">
-          To ({timezone})
-        </label>
-        <Input
-          id="appt-date-to"
-          type="date"
-          title={`To (${timezone})`}
-          value={query.dateTo ?? ''}
-          min={query.dateFrom ?? undefined}
-          placeholder={today}
-          onChange={(e) => update({ dateTo: e.target.value || undefined })}
-          className={DATE_CLS}
+        <AppointmentFilterDateRange
+          idPrefix="appt-date"
+          timezone={timezone}
+          dateFrom={query.dateFrom ?? ''}
+          dateTo={query.dateTo ?? ''}
+          placeholderTo={today}
+          onChangeFrom={(dateFrom) => update({ dateFrom })}
+          onChangeTo={(dateTo) => update({ dateTo })}
         />
         <AppointmentFilterDropdowns
           query={query}

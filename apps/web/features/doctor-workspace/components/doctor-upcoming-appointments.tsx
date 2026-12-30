@@ -1,6 +1,7 @@
 'use client';
 
 import type { ClinicAppointmentSummary } from '@clivora/shared';
+import { Eye } from 'lucide-react';
 import Link from 'next/link';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ type DoctorUpcomingAppointmentsProps = {
   isError: boolean;
   error: unknown;
   onRetry: () => void;
+  onSelectAppointment: (appointmentId: string) => void;
 };
 
 export function DoctorUpcomingAppointments({
@@ -28,6 +30,7 @@ export function DoctorUpcomingAppointments({
   isError,
   error,
   onRetry,
+  onSelectAppointment,
 }: DoctorUpcomingAppointmentsProps) {
   return (
     <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
@@ -76,12 +79,15 @@ export function DoctorUpcomingAppointments({
                 >
                   {STATUS_LABELS[appt.status]}
                 </span>
-                <Link
-                  href={`/doctor/appointments?selected=${encodeURIComponent(appt.id)}`}
-                  className="text-xs font-medium text-brand hover:underline"
+                <button
+                  type="button"
+                  aria-label={`View details for ${appt.patient?.name ?? 'guest hold'}`}
+                  title="View appointment details"
+                  onClick={() => onSelectAppointment(appt.id)}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-secondary transition-colors hover:border-brand/40 hover:bg-brand-subtle/60 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Open
-                </Link>
+                  <Eye size={15} strokeWidth={1.85} aria-hidden="true" />
+                </button>
               </div>
             </li>
           ))}

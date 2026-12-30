@@ -105,10 +105,11 @@ describe('TimeOffForm', () => {
       />,
     );
 
+    await user.click(screen.getByLabelText('Scope'));
     expect(screen.getByRole('option', { name: 'All branches (doctor-wide leave)' })).toBeTruthy();
+    await user.click(screen.getByRole('option', { name: branchA.name }));
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-07-01' } });
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-07-02' } });
-    fireEvent.change(screen.getByLabelText('Scope'), { target: { value: branchA.id } });
     await user.click(screen.getByRole('button', { name: 'Add leave' }));
 
     await waitFor(() =>
@@ -146,7 +147,8 @@ describe('TimeOffForm', () => {
 
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-10-02' } });
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-10-02' } });
-    fireEvent.change(screen.getByLabelText('Scope'), { target: { value: branchA.id } });
+    await user.click(screen.getByLabelText('Scope'));
+    await user.click(screen.getByRole('option', { name: branchA.name }));
     await user.click(screen.getByRole('button', { name: 'Add closure' }));
 
     await waitFor(() =>

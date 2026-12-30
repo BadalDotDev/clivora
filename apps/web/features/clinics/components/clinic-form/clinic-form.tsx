@@ -58,7 +58,7 @@ export function ClinicForm(props: ClinicFormProps) {
   const nameRef = useRef<HTMLInputElement>(null);
   const slugRef = useRef<HTMLInputElement>(null);
   const timezoneRef = useRef<HTMLInputElement>(null);
-  const paymentModeRef = useRef<HTMLSelectElement>(null);
+  const paymentModeRef = useRef<HTMLButtonElement>(null);
   const cancellationHoursRef = useRef<HTMLInputElement>(null);
   const minNoticeHoursRef = useRef<HTMLInputElement>(null);
 

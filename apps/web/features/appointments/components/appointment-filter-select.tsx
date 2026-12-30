@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { DropdownSelect } from '@/components/ui/dropdown-select';
 
 type AppointmentFilterSelectProps = {
   id: string;
@@ -18,33 +18,16 @@ export function AppointmentFilterSelect({
   onChange,
 }: AppointmentFilterSelectProps) {
   return (
-    <div className="relative inline-flex items-center">
-      <label htmlFor={id} className="sr-only">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-9 cursor-pointer appearance-none rounded-lg border py-1.5 pl-3 pr-8 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-          value
-            ? 'border-brand/50 bg-brand-subtle/60 text-text-primary'
-            : 'border-border bg-surface text-text-secondary hover:border-border-strong hover:text-text-primary'
-        }`}
-      >
-        <option value="">{label}: All</option>
-        {options.map(([optValue, optLabel]) => (
-          <option key={optValue} value={optValue}>
-            {optLabel}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        size={13}
-        strokeWidth={2}
-        aria-hidden="true"
-        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted"
-      />
-    </div>
+    <DropdownSelect
+      id={id}
+      label={label}
+      value={value}
+      variant="pill"
+      options={[
+        { value: '', label: 'All' },
+        ...options.map(([val, lbl]) => ({ value: val, label: lbl })),
+      ]}
+      onChange={onChange}
+    />
   );
 }

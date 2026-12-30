@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -64,7 +64,7 @@ describe('BookingWizard step flow and hold integration', () => {
     const { container } = render(
       wrapWithQueryClient(<BookingWizard clinicSlug={holdTestClinic.slug} />, client),
     );
-    await waitFor(() => expect(screen.getByLabelText('Branch')).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Branch' })).toBeTruthy());
 
     expect(screen.queryByRole('button', { name: 'Continue to verification' })).toBeNull();
     await selectFullBookingAndSlot();
@@ -96,8 +96,8 @@ describe('BookingWizard step flow and hold integration', () => {
     // Back preserves valid selection, active hold, and countdown without creating another hold.
     await userEvent.click(screen.getByRole('button', { name: 'Back to selection' }));
     expect(screen.getByRole('listitem', { current: 'step' }).textContent).toContain('Select');
-    expect((screen.getByLabelText('Branch') as HTMLSelectElement).value).toBe(
-      holdTestSlot.branchId,
+    expect(screen.getByRole('radio', { name: /Main Branch/i }).getAttribute('aria-checked')).toBe(
+      'true',
     );
     expect(screen.getByTestId('hold-countdown')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Continue to verification' }));
@@ -108,7 +108,7 @@ describe('BookingWizard step flow and hold integration', () => {
   it('returns to selection and releases hold on explicit Change slot or criteria change', async () => {
     createHoldMock.mockResolvedValueOnce(buildTestHoldResponse());
     render(wrapWithQueryClient(<BookingWizard clinicSlug={holdTestClinic.slug} />));
-    await waitFor(() => expect(screen.getByLabelText('Branch')).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Branch' })).toBeTruthy());
 
     await selectFullBookingAndSlot();
     await userEvent.click(screen.getByRole('button', { name: /Hold slot & continue/i }));
@@ -149,13 +149,12 @@ describe('BookingWizard step flow and hold integration', () => {
     );
 
     render(wrapWithQueryClient(<BookingWizard clinicSlug={holdTestClinic.slug} />));
-    await waitFor(() => expect(screen.getByLabelText('Branch')).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Branch' })).toBeTruthy());
 
-    fireEvent.change(screen.getByLabelText('Branch'), { target: { value: holdTestSlot.branchId } });
-    fireEvent.change(screen.getByLabelText('Service'), {
-      target: { value: holdTestClinic.services[0]?.id },
-    });
-    fireEvent.change(screen.getByLabelText('Visit type'), { target: { value: 'in_clinic' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Main Branch/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /General Consultation/i }));
+    const visitGroup = screen.getByRole('radiogroup', { name: 'Visit type' });
+    fireEvent.click(within(visitGroup).getByRole('radio', { name: /In-clinic visit/i }));
     fireEvent.click(screen.getByRole('button', { name: /Dr\. Asha/i }));
     await waitFor(() => expect(screen.getByRole('button', { name: '09:30 – 10:00' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: '09:30 – 10:00' }));

@@ -1,8 +1,8 @@
 'use client';
 
 import type { DoctorAssignedBranch } from '@clivora/shared';
+import { DropdownSelect } from '@/components/ui/dropdown-select';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 
 type TimeOffFormFieldsProps = {
   baseId: string;
@@ -74,19 +74,20 @@ export function TimeOffFormFields({
         <label htmlFor={`${baseId}-branch`} className="block text-sm font-medium text-text-primary">
           Scope
         </label>
-        <Select
+        <DropdownSelect
           id={`${baseId}-branch`}
+          label="Scope"
           value={branchId}
+          options={[
+            { value: '', label: allBranchesLabel },
+            ...branches.map((branch) => ({
+              value: branch.id,
+              label: branch.isActive ? branch.name : `${branch.name} (inactive)`,
+            })),
+          ]}
           disabled={disabled}
-          onChange={(event) => onBranchIdChange(event.target.value)}
-        >
-          <option value="">{allBranchesLabel}</option>
-          {branches.map((branch) => (
-            <option key={branch.id} value={branch.id}>
-              {branch.isActive ? branch.name : `${branch.name} (inactive)`}
-            </option>
-          ))}
-        </Select>
+          onChange={onBranchIdChange}
+        />
       </div>
 
       <div className="space-y-1.5">

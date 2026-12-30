@@ -2,8 +2,8 @@
 
 import type { DoctorAssignedBranch } from '@clivora/shared';
 import { Button } from '@/components/ui/button';
+import { DropdownSelect } from '@/components/ui/dropdown-select';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 import {
   WEEKDAY_OPTIONS,
   type DraftAvailabilityRule,
@@ -33,18 +33,17 @@ export function AvailabilityRuleRow({
         >
           Day
         </label>
-        <Select
+        <DropdownSelect
           id={`${rule.key}-weekday`}
+          label="Day"
           value={String(rule.weekday)}
+          options={WEEKDAY_OPTIONS.map((option) => ({
+            value: String(option.value),
+            label: option.label,
+          }))}
           disabled={disabled}
-          onChange={(event) => onChange({ weekday: Number(event.target.value) })}
-        >
-          {WEEKDAY_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
+          onChange={(value) => onChange({ weekday: Number(value) })}
+        />
       </div>
 
       <div className="space-y-1 sm:col-span-4">
@@ -54,18 +53,17 @@ export function AvailabilityRuleRow({
         >
           Branch
         </label>
-        <Select
+        <DropdownSelect
           id={`${rule.key}-branch`}
+          label="Branch"
           value={rule.branchId}
+          options={branches.map((branch) => ({
+            value: branch.id,
+            label: branch.isActive ? branch.name : `${branch.name} (inactive)`,
+          }))}
           disabled={disabled}
-          onChange={(event) => onChange({ branchId: event.target.value })}
-        >
-          {branches.map((branch) => (
-            <option key={branch.id} value={branch.id}>
-              {branch.isActive ? branch.name : `${branch.name} (inactive)`}
-            </option>
-          ))}
-        </Select>
+          onChange={(value) => onChange({ branchId: value })}
+        />
       </div>
 
       <div className="space-y-1 sm:col-span-2">

@@ -1,6 +1,6 @@
 import type { PublicHoldWithTokenResponse } from '@clivora/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { expect } from 'vitest';
@@ -55,9 +55,10 @@ export function wrapWithQueryClient(ui: ReactNode, client = createHoldTestClient
 }
 
 export async function selectFullBookingAndSlot() {
-  await userEvent.selectOptions(screen.getByLabelText('Branch'), testBranchA);
-  await userEvent.selectOptions(screen.getByLabelText('Service'), testServiceGeneral);
-  await userEvent.selectOptions(screen.getByLabelText('Visit type'), 'in_clinic');
+  await userEvent.click(screen.getByRole('radio', { name: /Main Branch/i }));
+  await userEvent.click(screen.getByRole('radio', { name: /General Consultation/i }));
+  const visitGroup = screen.getByRole('radiogroup', { name: 'Visit type' });
+  await userEvent.click(within(visitGroup).getByRole('radio', { name: /In-clinic visit/i }));
   await userEvent.click(screen.getByRole('button', { name: /Dr\. Asha/i }));
   await waitFor(() => {
     expect(screen.getByRole('button', { name: '09:30 – 10:00' })).toBeTruthy();

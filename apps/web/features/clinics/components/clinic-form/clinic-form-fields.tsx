@@ -1,6 +1,6 @@
-import type { InputHTMLAttributes, ReactNode, RefObject, SelectHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, RefObject } from 'react';
+import { DropdownSelect, type DropdownOption } from '@/components/ui/dropdown-select';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 import { buildDescribedBy } from '@/features/clinics/utils/clinic-form.utils';
 
 type ClinicInputFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
@@ -50,25 +50,30 @@ export function ClinicInputField({
   );
 }
 
-type ClinicSelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
+type ClinicSelectFieldProps = {
   id: string;
   label: string;
-  selectRef: RefObject<HTMLSelectElement | null>;
+  value: string;
+  options: readonly DropdownOption[];
+  selectRef: RefObject<HTMLButtonElement | null>;
   hint?: string;
   hintId?: string;
   error?: string;
-  children: ReactNode;
+  disabled?: boolean;
+  onChange: (value: string) => void;
 };
 
 export function ClinicSelectField({
   id,
   label,
+  value,
+  options,
   selectRef,
   hint,
   hintId,
   error,
-  children,
-  ...selectProps
+  disabled,
+  onChange,
 }: ClinicSelectFieldProps) {
   const errorId = error ? `${id}-error` : undefined;
 
@@ -77,16 +82,18 @@ export function ClinicSelectField({
       <label htmlFor={id} className="block text-sm font-medium text-text-primary">
         {label}
       </label>
-      <Select
+      <DropdownSelect
         ref={selectRef}
         id={id}
+        label={label}
+        value={value}
+        options={options}
+        disabled={disabled}
         hasError={Boolean(error)}
-        aria-invalid={Boolean(error)}
-        aria-describedby={buildDescribedBy(hint ? hintId : undefined, errorId)}
-        {...selectProps}
-      >
-        {children}
-      </Select>
+        ariaInvalid={Boolean(error)}
+        ariaDescribedBy={buildDescribedBy(hint ? hintId : undefined, errorId)}
+        onChange={onChange}
+      />
       {hint && (
         <p id={hintId} className="text-xs text-text-secondary">
           {hint}

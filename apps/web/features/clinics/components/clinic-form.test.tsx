@@ -37,9 +37,7 @@ describe('ClinicForm', () => {
     expect(
       (screen.getByLabelText('Minimum booking notice (hours)') as HTMLInputElement).value,
     ).toBe('2');
-    expect((screen.getByLabelText('Payment mode') as HTMLSelectElement).value).toBe(
-      'pay_at_clinic',
-    );
+    expect(screen.getByLabelText('Payment mode').textContent).toContain('Pay at clinic');
     expect(screen.getByRole('button', { name: 'Create clinic' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
@@ -163,7 +161,8 @@ describe('ClinicForm', () => {
     await user.type(screen.getByLabelText('Cancellation window (hours)'), '12');
     await user.clear(screen.getByLabelText('Minimum booking notice (hours)'));
     await user.type(screen.getByLabelText('Minimum booking notice (hours)'), '1');
-    await user.selectOptions(screen.getByLabelText('Payment mode'), 'online_test');
+    await user.click(screen.getByLabelText('Payment mode'));
+    await user.click(screen.getByRole('option', { name: /Online \(test mode\)/i }));
 
     await user.click(screen.getByRole('button', { name: 'Create clinic' }));
 
@@ -200,11 +199,12 @@ describe('ClinicForm', () => {
     expect(
       (screen.getByLabelText('Minimum booking notice (hours)') as HTMLInputElement).value,
     ).toBe('4');
-    expect((screen.getByLabelText('Payment mode') as HTMLSelectElement).value).toBe('online_test');
+    expect(screen.getByLabelText('Payment mode').textContent).toContain('Online (test mode)');
 
     await user.clear(screen.getByLabelText('Clinic name'));
     await user.type(screen.getByLabelText('Clinic name'), 'Sunrise Care');
-    await user.selectOptions(screen.getByLabelText('Payment mode'), 'pay_at_clinic');
+    await user.click(screen.getByLabelText('Payment mode'));
+    await user.click(screen.getByRole('option', { name: /Pay at clinic/i }));
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 

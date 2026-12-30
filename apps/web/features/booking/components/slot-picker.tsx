@@ -75,8 +75,13 @@ export function SlotPicker({
 
   if (!hasCompleteSelection) {
     return (
-      <section className="rounded-lg border border-border bg-surface-muted/40 p-4 text-sm text-text-secondary">
-        Select a branch, service, visit type, and doctor to view available time slots.
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+        <h2 className="font-display text-lg font-semibold tracking-tight text-text-primary">
+          4. Pick date &amp; time slot
+        </h2>
+        <p className="rounded-xl border border-border bg-surface-muted/40 p-4 text-sm text-text-secondary">
+          Select a branch, service, visit type, and doctor to view available time slots.
+        </p>
       </section>
     );
   }
@@ -100,12 +105,14 @@ export function SlotPicker({
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold text-text-primary">Choose a date &amp; time</h2>
+        <h2 className="font-display text-lg font-semibold tracking-tight text-text-primary">
+          4. Pick date &amp; time slot
+        </h2>
         {data && (
-          <p className="text-xs text-text-secondary">
-            Times shown in {data.clinicTimezone} · {data.slotMinutes} min slot
+          <p className="font-mono text-xs text-text-secondary">
+            {data.clinicTimezone} · {data.slotMinutes} min slot
           </p>
         )}
       </div>

@@ -18,7 +18,7 @@ type ClinicSettingsFormFieldsProps = {
   disabled: boolean;
   nameRef: RefObject<HTMLInputElement | null>;
   timezoneRef: RefObject<HTMLInputElement | null>;
-  paymentModeRef: RefObject<HTMLSelectElement | null>;
+  paymentModeRef: RefObject<HTMLButtonElement | null>;
   cancellationHoursRef: RefObject<HTMLInputElement | null>;
   minNoticeHoursRef: RefObject<HTMLInputElement | null>;
   onFieldChange: <K extends ClinicSettingsFieldName>(
@@ -71,22 +71,16 @@ export function ClinicSettingsFormFields({
         />
         <ClinicSelectField
           id={`${baseId}-payment-mode`}
-          name="paymentMode"
           label="Payment mode"
           selectRef={paymentModeRef}
           value={values.paymentMode}
+          options={PAYMENT_MODE_OPTIONS}
           hint="Online payments are simulated test workflows only."
           hintId={`${baseId}-payment-hint`}
           error={fieldErrors.paymentMode}
           disabled={disabled}
-          onChange={(event) => onFieldChange('paymentMode', event.target.value as PaymentMode)}
-        >
-          {PAYMENT_MODE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </ClinicSelectField>
+          onChange={(value) => onFieldChange('paymentMode', value as PaymentMode)}
+        />
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <ClinicInputField

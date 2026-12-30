@@ -61,7 +61,7 @@ describe('SelectionStep guards and edge states', () => {
     expect(onClearSelectedSlot).toHaveBeenCalledTimes(1);
   });
 
-  it('disables all selects, Clear selection, and doctor cards when disabled is true', () => {
+  it('disables all radio cards, Clear selection, and doctor cards when disabled is true', () => {
     render(
       <SelectionStep
         clinic={clinic}
@@ -71,9 +71,9 @@ describe('SelectionStep guards and edge states', () => {
       />,
     );
 
-    expect((screen.getByLabelText('Branch') as HTMLSelectElement).disabled).toBe(true);
-    expect((screen.getByLabelText('Service') as HTMLSelectElement).disabled).toBe(true);
-    expect((screen.getByLabelText('Visit type') as HTMLSelectElement).disabled).toBe(true);
+    for (const radio of screen.getAllByRole('radio')) {
+      expect((radio as HTMLButtonElement).disabled).toBe(true);
+    }
     expect(
       (screen.getByRole('button', { name: 'Clear selection' }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -93,7 +93,6 @@ describe('SelectionStep guards and edge states', () => {
         onSelectionChange={vi.fn()}
       />,
     );
-    expect((screen.getByLabelText('Branch') as HTMLSelectElement).disabled).toBe(true);
     expect(screen.getByText('No branches are currently bookable.')).toBeTruthy();
 
     rerender(

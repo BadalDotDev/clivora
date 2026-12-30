@@ -253,10 +253,11 @@ describe('DoctorServicesPanel', () => {
     await waitFor(() => expect(screen.getByText('General Consultation')).toBeTruthy());
 
     await user.click(screen.getByRole('button', { name: 'Add service' }));
-    const serviceSelect = screen.getByLabelText('Service') as HTMLSelectElement;
-    const options = Array.from(serviceSelect.options).map((option) => option.text);
+    await user.click(screen.getByLabelText('Service'));
+    const options = screen.getAllByRole('option').map((option) => option.textContent);
     expect(options).toEqual(['ECG Test']);
     expect(options).not.toContain('Retired Checkup');
+    await user.click(screen.getByRole('option', { name: 'ECG Test' }));
 
     expect((screen.getByLabelText(/Virtual/) as HTMLInputElement).disabled).toBe(true);
 
