@@ -36,7 +36,7 @@ export const otpCodeSchema = z
   .length(OTP_LENGTH, 'Verification code must be 6 digits.')
   .regex(OTP_CODE_REGEX, 'Verification code must contain only digits.');
 
-export const emailOtpPurposeSchema = z.enum(['booking_verify']);
+export const emailOtpPurposeSchema = z.enum(['booking_verify', 'video_recovery']);
 
 export const guestPhoneSchema = z
   .string()

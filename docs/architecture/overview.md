@@ -200,13 +200,23 @@ Note: Forgot-password (`/forgot-password`), reset-password (`/reset-password`), 
 
 ## 6. Integrations
 
-External integrations are accessed through focused server-side boundaries.
+### Video consultations (Agora RTC)
 
-Planned integrations include:
+Virtual consultations link 1:1 with appointments via the `video_consultations` table (`@@unique([appointmentId])`, composite FK `[appointmentId, clinicId] -> Appointment[id, clinicId]`, opaque random `channelName`, and status `scheduled | live | ended | cancelled`).
+
+- **Token signing & lock safety:** The API signs short-lived Agora RTC tokens locally using `agora-token` strictly **after** the DB transaction commits. Transactions follow the global lock order (`clinics FOR SHARE -> doctors FOR UPDATE`) and update `doctorJoinedAt` / `patientJoinedAt` conditionally so concurrent joins never overwrite each other.
+- **Join window & TTL:** Participants may join during `[startsAt - 15m, endsAt + 30m]`. Token TTL equals `min(3600s, windowClosesAt - now)` and joins are rejected when fewer than `30s` remain. Fixed UIDs (`doctor = 1`, `patient = 2`) pair with a client-side `BroadcastChannel` tab guard and `UID_BANNED` handling.
+- **Doctor routes (`/doctor`):** `GET /appointments/:id/video`, `POST /appointments/:id/video/join` (rate-limited), and `POST /appointments/:id/video/end` (records `video.ended_by_doctor` audit log). Cross-doctor and cross-clinic requests return `404`.
+- **Guest patient routes (`/public/bookings/video`):** `POST /status`, `POST /join` (using `clinicSlug` + `manageToken` in the JSON body, never in query params), `POST /recovery/request` (always returns `202` with zero enumeration), and `POST /recovery/verify` (reuses `email_otps` with `purpose: 'video_recovery'`; mints short-lived join credentials only and never returns or regenerates `manageToken`).
+- **Frontend token isolation:** `BookingConfirmationView` shows a fragment link card (`/consult/<clinicSlug>#token=<manageToken>`) only for virtual appointments with an in-memory `manageToken`; the raw token is never emailed or printed in visible text. `/consult/[clinicSlug]` reads the fragment once into React state, strips it immediately with `window.history.replaceState`, sets `Referrer-Policy: no-referrer`, and sends `credentials: 'omit'`.
+- **Lifecycle sync:** Appointment cancellations (`booking-cancel`, clinic admin cancel, time-off/closure cancel) transition non-terminal consultations to `cancelled`; completion/no-show and the maintenance cleanup job (`endsAt + 30m`) transition non-terminal consultations to `ended`. Rescheduling preserves the existing `scheduled` consultation row and recomputes the join window dynamically.
+- **Out of scope:** Recording, text chat, screen sharing, and multi-party group calls.
+
+External integrations include:
 
 - Brevo HTTPS transactional email API (over port 443, used instead of SMTP because Render Free blocks outbound SMTP ports).
-- Razorpay in test mode for payment demonstrations.
-- Agora for video consultations.
+- Razorpay in test mode for payment demonstrations (including webhook reconciliation).
+- Agora RTC for 1:1 virtual video consultations (`AGORA_APP_ID` / `AGORA_APP_CERTIFICATE` kept strictly server-side; certificate never sent to the browser).
 
 Keep credentials server-side. Never expose private integration credentials through frontend environment variables or browser code.
 

@@ -24,6 +24,7 @@ import type { EmailMessage } from './email.service';
 import { hashHoldToken, verifyHoldTokenHash } from './hold-token';
 import { PublicResourceNotFoundError } from './slot-hold.serialization';
 import { defaultRefundBoundary, type RefundBoundary } from './time-off.helpers';
+import { cancelAppointmentVideo } from './video-consultation.helpers';
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const DEFAULT_CANCEL_REASON = 'Cancelled by patient.';
@@ -145,6 +146,7 @@ export function createBookingCancelService({
         }
 
         const refundRequired = appt.payments.length > 0;
+        await cancelAppointmentVideo(tx, clinic.id, appt.id, currentTime);
         await tx.auditLog.create({
           data: {
             clinicId: clinic.id,

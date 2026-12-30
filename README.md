@@ -5,11 +5,11 @@ Patients book as guests. Doctors, clinic admins and a platform admin use role-ba
 
 > Portfolio project. It runs on fake data only and must not be used with real patient information.
 
-**Status:** Phase 2 — Implemented in codebase (pending manual verification and hosted deployment).
+**Status:** Phase 5 (Video Consultations) — Implemented in codebase (pending verification, migration deployment, Agora credential setup, and manual browser QA).
 
-- **Implemented in codebase (API & shared):** PostgreSQL/Prisma schema and migrations, shared Zod auth/error/clinic/branch/service/doctor/invite contracts (including `inviteTokenSchema` and `updateClinicSettingsSchema`), staff authentication API (`POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`), password reset, platform clinic management (`GET/POST /platform/clinics`, `PATCH /platform/clinics/:id`), clinic self-service settings (`GET/PATCH /clinic/settings`), clinic branch management (`GET/POST /clinic/branches`, `PATCH /clinic/branches/:id`), clinic service management (`GET/POST /clinic/services`, `PATCH /clinic/services/:id`), clinic doctor profile and branch/service assignment APIs (`/clinic/doctors`), rate-limited doctor and clinic-admin invitation workflows (`POST /invites/doctors`, `POST /invites/clinic-admins`, `POST /invites/accept`, `POST /invites/clinic-admins/accept`), and Brevo HTTPS email service.
-- **Implemented in codebase (Web):** Staff login (`/login`), forgot-password and reset-password flows (`/forgot-password`, `/reset-password`), public invitation acceptance flows (`/accept-invite`, `/accept-invite/clinic-admin`) with `Referrer-Policy: no-referrer`, in-memory access-token storage with HttpOnly refresh-cookie session restoration and single-flight refresh, TanStack Query server-state layer, role-protected workspace shells (`/platform`, `/clinic`, `/doctor`) with UX-only `RoleGuard`, overview hub pages linking to implemented modules, Platform Admin clinic management and clinic-admin invitation creation (`/platform/clinics`), and Clinic Admin branch (`/clinic/branches`), service (`/clinic/services`), doctor management plus doctor invitation creation (`/clinic/doctors`), and clinic settings (`/clinic/settings`). Backend authorization and tenant isolation remain authoritative. End-to-end manual browser QA against the live API is pending.
-- **Pending:** Phase 3+ features (doctor availability schedules, guest appointment booking, payments in test mode, and video consultations), plus any owner-approved additions such as pending invitation listing/revocation.
+- **Implemented in codebase (API & shared):** PostgreSQL/Prisma schema and migrations (including `video_consultations` and `video_recovery` OTP purpose), shared Zod contracts (`packages/shared`), staff auth/RBAC, password reset, clinic/branch/service/doctor/invite management, availability schedules, time off/closures, guest booking holds with email OTP, Razorpay test-mode payments and webhook reconciliation, private appointment lookup/cancellation/rescheduling, doctor email notifications, clinic admin & doctor appointment operations, external maintenance cleanup endpoint (`POST /internal/maintenance/cleanup`), and Agora-backed virtual video consultation APIs (`/doctor/appointments/:id/video*` and `/public/bookings/video/*` with OTP recovery).
+- **Implemented in codebase (Web):** Staff login/reset/invite flows, role-protected portals (`/platform`, `/clinic`, `/doctor`), clinic admin operations, doctor dashboard/appointments/schedule, public guest booking wizard with Razorpay test-mode checkout, doctor video room (`/doctor/appointments/[id]/video`), and guest patient video room (`/consult/[clinicSlug]`) with fragment-token capture and OTP recovery.
+- **Note:** Agora credentials (`AGORA_APP_ID` / `AGORA_APP_CERTIFICATE`) and the additive `20261230153000_phase5_video_consultations` migration must be configured/applied manually before live video calls can run. Recording, chat, screen sharing, and group calls are out of scope.
 
 ## Stack
 
@@ -19,8 +19,8 @@ Patients book as guests. Doctors, clinic admins and a platform admin use role-ba
 | API      | Node.js, Express, TypeScript, Zod              |
 | Shared   | `packages/shared`: Zod schemas and types       |
 | Database | PostgreSQL on Neon, via Prisma                 |
-| Video    | Agora (Phase 5)                                |
-| Payments | Razorpay, test mode only (Phase 4)             |
+| Video    | Agora RTC (`agora-token` + `agora-rtc-sdk-ng`) |
+| Payments | Razorpay, test mode only                       |
 | CI       | GitHub Actions                                 |
 
 ## Quick start

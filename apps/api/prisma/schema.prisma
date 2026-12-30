@@ -42,6 +42,14 @@ enum PaymentStatus {
 
 enum EmailOtpPurpose {
   booking_verify
+  video_recovery
+}
+
+enum VideoConsultationStatus {
+  scheduled
+  live
+  ended
+  cancelled
 }
 
 model Clinic {
@@ -68,8 +76,9 @@ model Clinic {
   patients          Patient[]
   appointments      Appointment[]
   payments          Payment[]
-  emailOtps         EmailOtp[]
-  auditLogs         AuditLog[]
+  emailOtps          EmailOtp[]
+  videoConsultations VideoConsultation[]
+  auditLogs          AuditLog[]
 
   @@map("clinics")
 }
@@ -325,8 +334,9 @@ model Appointment {
   patient Patient? @relation(fields: [patientId, clinicId], references: [id, clinicId])
 
   creator   User?      @relation("AppointmentCreator", fields: [createdBy], references: [id])
-  payments  Payment[]
-  emailOtps EmailOtp[]
+  payments          Payment[]
+  emailOtps         EmailOtp[]
+  videoConsultation VideoConsultation?
 
   @@unique([id, clinicId])
   @@index([clinicId, startsAt])
@@ -374,6 +384,28 @@ model PaymentWebhookEvent {
   @@index([provider, eventType])
   @@index([receivedAt])
   @@map("payment_webhook_events")
+}
+
+model VideoConsultation {
+  id              String                  @id @default(uuid()) @db.Uuid
+  clinicId        String                  @map("clinic_id") @db.Uuid
+  appointmentId   String                  @unique @map("appointment_id") @db.Uuid
+  provider        String                  @default("agora")
+  channelName     String                  @unique @map("channel_name")
+  status          VideoConsultationStatus @default(scheduled)
+  doctorJoinedAt  DateTime?               @map("doctor_joined_at") @db.Timestamptz(3)
+  patientJoinedAt DateTime?               @map("patient_joined_at") @db.Timestamptz(3)
+  endedAt         DateTime?               @map("ended_at") @db.Timestamptz(3)
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  clinic      Clinic      @relation(fields: [clinicId], references: [id])
+  appointment Appointment @relation(fields: [appointmentId, clinicId], references: [id, clinicId])
+
+  @@unique([id, clinicId])
+  @@unique([appointmentId, clinicId])
+  @@index([clinicId, status])
+  @@map("video_consultations")
 }
 
 model EmailOtp {

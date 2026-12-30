@@ -45,6 +45,7 @@ export function makeDoctorServicePrismaMock() {
       create: vi.fn().mockResolvedValue({ id: 'audit-1' }),
       findMany: vi.fn().mockResolvedValue([]),
     },
+    videoConsultation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
   };
   const raw = {
     doctor: {

@@ -24,6 +24,9 @@ describe.skipIf(!testDatabaseUrl)('Razorpay webhook PostgreSQL integration', () 
 
   beforeAll(async () => {
     fx = await setupSlotHoldDbFixture(testDatabaseUrl!);
+    await fx.prisma.paymentWebhookEvent.deleteMany({
+      where: { provider: 'razorpay', eventId: { in: TEST_EVENT_IDS } },
+    });
     await fx.prisma.clinic.update({
       where: { id: fx.clinicId },
       data: { paymentMode: 'online_test' },

@@ -19,3 +19,4 @@ export * from './schemas/public-catalog.schema';
 export * from './schemas/public-slots.schema';
 export * from './schemas/service.schema';
 export * from './schemas/time-off.schema';
+export * from './schemas/video-consultation.schema';

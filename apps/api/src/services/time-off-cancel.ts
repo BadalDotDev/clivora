@@ -8,6 +8,7 @@ import {
   type CancellationEmailTarget,
   type RefundBoundary,
 } from './time-off.helpers';
+import { syncVideoOnAppointmentTransition } from './video-consultation.helpers';
 
 export type AffectedAppointmentRow = {
   id: string;
@@ -21,7 +22,10 @@ export type AffectedAppointmentRow = {
   payments: Array<{ id: string; amountPaise: number }>;
 };
 
-export type CancelAffectedTransaction = Pick<Prisma.TransactionClient, 'appointment' | 'auditLog'>;
+export type CancelAffectedTransaction = Pick<
+  Prisma.TransactionClient,
+  'appointment' | 'auditLog' | 'videoConsultation'
+>;
 
 export async function lockAndValidateTimeOffScope(params: {
   tx: Prisma.TransactionClient;
@@ -128,6 +132,12 @@ export async function cancelAffectedAppointments(params: {
       status: { in: ['held', 'confirmed'] },
     },
     data: { status: 'cancelled', reason: cancelReason },
+  });
+  await syncVideoOnAppointmentTransition(tx, {
+    clinicId,
+    appointmentIds: affected.map((appt) => appt.id),
+    targetStatus: 'cancelled',
+    now: new Date(),
   });
 
   const targets: CancellationEmailTarget[] = [];

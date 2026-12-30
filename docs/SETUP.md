@@ -121,7 +121,7 @@ Create these now so nothing blocks you later. Nothing needs configuring yet.
 - Neon (Postgres), then in its SQL editor run `CREATE EXTENSION btree_gist;`
 - Brevo (email) — Clivora uses Brevo's HTTPS transactional email API (`https://api.brevo.com/v3/smtp/email`) over port 443 because Render Free blocks outbound SMTP ports. Configure `BREVO_API_KEY` (a Brevo v3 API key, not an SMTP key) and `EMAIL_FROM` (a verified sender address in Brevo) in `apps/api/.env` and Render.
 - Razorpay (test mode) — configure `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` together (live keys are rejected).
-- Agora (video)
+- Agora (video) — configure `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` together (see section 10 below). If neither is set, the API still starts and video endpoints return `503 video_unavailable`.
 
 Then fill in `docs/LIMITS.md` with the real limits you see on each pricing page.
 
@@ -144,9 +144,27 @@ Because Render Free can sleep, Clivora does not use an in-process cron job. Inst
   - `200 { "ok": true }` on success (no row counts or internal details are returned)
   - `401 { "error": "unauthorized" }` when the bearer token is missing or invalid
   - `503 { "error": "maintenance_unavailable" }` when `MAINTENANCE_TOKEN` is not configured
-- **Behavior:** Runs one idempotent, bounded batch (up to 200 rows per table) expiring stale `held` appointments and pruning expired OTPs/reset tokens/unaccepted invites older than 24 hours, plus `payment_webhook_events` older than 30 days. Active holds, confirmed appointments, accepted invites, and recent webhook deduplication records are preserved.
+- **Behavior:** Runs one idempotent, bounded batch (up to 200 rows per table) expiring stale `held` appointments, ending stale `scheduled`/`live` video consultations past their join window (`endsAt + 30 min`), and pruning expired OTPs/reset tokens/unaccepted invites older than 24 hours, plus `payment_webhook_events` older than 30 days. Active holds, confirmed appointments, accepted invites, and recent webhook deduplication records are preserved.
 
 No external scheduler is activated by the repository automatically. Configure the schedule and `MAINTENANCE_TOKEN` secret manually when ready.
+
+## 10. Video consultations (Agora RTC)
+
+1. Create an Agora account and create a project in the Agora Console with **Secured mode: App ID + Token**.
+2. Copy the **App ID** and **Primary Certificate** into `apps/api/.env` (and Render environment variables in production) as a paired set:
+   - `AGORA_APP_ID=<your-agora-app-id>`
+   - `AGORA_APP_CERTIFICATE=<your-agora-app-certificate>`
+     Never put `AGORA_APP_CERTIFICATE` in `apps/web` or any `NEXT_PUBLIC_*` variable.
+3. Apply the additive Prisma migration (`20261230153000_phase5_video_consultations`) to the appropriate database:
+   - **Neon test branch:** Already applied.
+   - **Production database:** Not applied. Production migration is manual, requires explicit approval, and must be applied before deploying code that depends on the new schema (`video_consultations` and `EmailOtpPurpose.video_recovery`).
+4. **HTTPS and browser permissions:** Camera and microphone access (`getUserMedia`) requires a secure context (`https://` in production or `http://localhost` locally). Routes `/consult/[clinicSlug]` and `/doctor/appointments/[id]/video` send `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(self), microphone=(self), geolocation=()`, and Agora `connect-src` CSP headers.
+5. **Unconfigured behavior:** Leaving both `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` unset is valid; setting only one fails API config validation on startup. Video join and recovery-verify endpoints fail closed with `503 { "error": "video_unavailable" }`.
+6. **Manual 2-browser test procedure (after migrating and configuring Agora):**
+   - Book a `virtual` appointment within the join window (`[startsAt - 15m, endsAt + 30m]`).
+   - Copy/open the private `/consult/<clinicSlug>#token=<manageToken>` link from the confirmation screen in an incognito browser or second device. Confirm the `#token=...` fragment disappears immediately from the address bar.
+   - Sign in as the assigned doctor in the primary browser, open the appointment, and click **Open video consultation** -> **Join consultation**.
+   - Verify two-way audio/video, mic mute, camera toggle, duplicate-tab warning, doctor **End consultation** confirmation, and patient OTP recovery (booking reference + booking email).
 
 ## Phase 0 is done when
 

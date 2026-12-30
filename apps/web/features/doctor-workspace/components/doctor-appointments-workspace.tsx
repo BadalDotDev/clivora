@@ -152,6 +152,7 @@ export function DoctorAppointmentsWorkspace() {
             error={detailQuery.error}
             isBusy={isBusy}
             allowCancel={false}
+            showVideoLink
             onClose={() => state.setSelectedId(null)}
             onComplete={() =>
               void state.runAction(
