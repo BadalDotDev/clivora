@@ -1,6 +1,7 @@
 'use client';
 
 import type { ClinicAppointmentDetail } from '@clivora/shared';
+import Link from 'next/link';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { formatPaiseAsInr } from '@/features/doctors/utils/doctor-pricing.utils';
@@ -25,6 +26,7 @@ type AppointmentDetailPanelProps = {
   error: unknown;
   isBusy: boolean;
   allowCancel?: boolean;
+  showVideoLink?: boolean;
   onClose: () => void;
   onComplete: () => void;
   onNoShow: () => void;
@@ -39,6 +41,7 @@ export function AppointmentDetailPanel({
   error,
   isBusy,
   allowCancel = true,
+  showVideoLink = false,
   onClose,
   onComplete,
   onNoShow,
@@ -123,6 +126,17 @@ export function AppointmentDetailPanel({
               </div>
             )}
           </dl>
+
+          {showVideoLink &&
+            appointment.visitType === 'virtual' &&
+            appointment.status === 'confirmed' && (
+              <Link
+                href={`/doctor/appointments/${encodeURIComponent(appointment.id)}/video`}
+                className="inline-flex h-9 w-full items-center justify-center rounded-md bg-brand px-4 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              >
+                Open video consultation
+              </Link>
+            )}
 
           <AppointmentActionControls
             key={appointment.id}

@@ -43,6 +43,10 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: razorpayTestKeyIdSchema.optional(),
   RAZORPAY_KEY_SECRET: z.string().trim().min(1).optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().trim().min(1).optional(),
+
+  // Agora RTC credentials for virtual consultations. Optional as a pair.
+  AGORA_APP_ID: z.string().trim().min(1).optional(),
+  AGORA_APP_CERTIFICATE: z.string().trim().min(1).optional(),
 });
 
 const validatedEnvSchema = envSchema.superRefine((values, ctx) => {
@@ -72,6 +76,16 @@ const validatedEnvSchema = envSchema.superRefine((values, ctx) => {
         });
       }
     }
+  }
+
+  const hasAgoraAppId = Boolean(values.AGORA_APP_ID);
+  const hasAgoraCert = Boolean(values.AGORA_APP_CERTIFICATE);
+  if (hasAgoraAppId !== hasAgoraCert) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [hasAgoraAppId ? 'AGORA_APP_CERTIFICATE' : 'AGORA_APP_ID'],
+      message: 'AGORA_APP_ID and AGORA_APP_CERTIFICATE must be configured together.',
+    });
   }
 
   if (values.NODE_ENV !== 'production') {
@@ -133,6 +147,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
       keyId: values.RAZORPAY_KEY_ID,
       keySecret: values.RAZORPAY_KEY_SECRET,
       webhookSecret: values.RAZORPAY_WEBHOOK_SECRET,
+    },
+    agora: {
+      appId: values.AGORA_APP_ID,
+      appCertificate: values.AGORA_APP_CERTIFICATE,
     },
   };
 }

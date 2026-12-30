@@ -36,6 +36,10 @@ function makePrismaMock() {
       findMany: vi.fn().mockResolvedValue([{ id: 'wh-1' }]),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    videoConsultation: {
+      findMany: vi.fn().mockResolvedValue([{ id: 'vc-1' }]),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
   };
 }
 
@@ -60,6 +64,7 @@ describe('createMaintenanceCleanupService', () => {
       deletedResetTokens: 1,
       deletedInvites: 1,
       deletedWebhookEvents: 1,
+      endedStaleConsultations: 1,
     });
     expect(mock.appointment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -95,6 +100,7 @@ describe('createMaintenanceCleanupService', () => {
       deletedResetTokens: 0,
       deletedInvites: 0,
       deletedWebhookEvents: 0,
+      endedStaleConsultations: 0,
     });
   });
 });
@@ -118,6 +124,7 @@ describe('POST /internal/maintenance/cleanup', () => {
       deletedResetTokens: 2,
       deletedInvites: 1,
       deletedWebhookEvents: 5,
+      endedStaleConsultations: 2,
     });
     const config = loadConfig({ ...baseEnv, MAINTENANCE_TOKEN: maintenanceToken });
     const app = express();

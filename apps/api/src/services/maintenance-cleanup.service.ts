@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../../generated/prisma/client';
+import { cleanupStaleVideoConsultations } from './maintenance-video-cleanup';
 
 const DEFAULT_BATCH_SIZE = 200;
 const MAX_BATCH_SIZE = 500;
@@ -11,6 +12,7 @@ export type MaintenanceCleanupCounts = {
   deletedResetTokens: number;
   deletedInvites: number;
   deletedWebhookEvents: number;
+  endedStaleConsultations: number;
 };
 
 type MaintenanceCleanupDependencies = {
@@ -138,12 +140,18 @@ export function createMaintenanceCleanupService({
               })
             ).count;
 
+      const endedStaleConsultations = await cleanupStaleVideoConsultations(
+        prisma,
+        currentTime,
+        limit,
+      );
       const counts: MaintenanceCleanupCounts = {
         expiredHolds,
         deletedOtps,
         deletedResetTokens,
         deletedInvites,
         deletedWebhookEvents,
+        endedStaleConsultations,
       };
       console.info('[maintenance] cleanup_completed', counts);
       return counts;

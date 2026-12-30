@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EmailMessage } from './email.service';
 import {
@@ -14,7 +15,11 @@ import {
 } from './slot-hold.db.test-utils';
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
-const EDGE_EVENT_IDS = ['ev_edge_rollback', 'ev_edge_cap_a', 'ev_edge_cap_b'];
+const RUN_ID = randomUUID().slice(0, 8);
+const EV_ROLLBACK = `ev_edge_rollback_${RUN_ID}`;
+const EV_CAP_A = `ev_edge_cap_a_${RUN_ID}`;
+const EV_CAP_B = `ev_edge_cap_b_${RUN_ID}`;
+const EDGE_EVENT_IDS = [EV_ROLLBACK, EV_CAP_A, EV_CAP_B];
 
 describe.skipIf(!testDatabaseUrl)('Razorpay webhook edge-case PostgreSQL integration', () => {
   let fx: SlotHoldDbFixture;
@@ -33,14 +38,12 @@ describe.skipIf(!testDatabaseUrl)('Razorpay webhook edge-case PostgreSQL integra
       await fx.prisma.paymentWebhookEvent.deleteMany({
         where: { provider: 'razorpay', eventId: { in: EDGE_EVENT_IDS } },
       });
-      await fx.prisma.payment.deleteMany({ where: { clinicId: fx.clinicId } });
-      await fx.prisma.auditLog.deleteMany({ where: { clinicId: fx.clinicId } });
     }
     await cleanupSlotHoldDbFixture(fx);
   });
 
   it('rolls back event claim when transition throws so Razorpay retry succeeds', async () => {
-    const [ord, pay] = ['order_WhRollback1', 'pay_WhRollback1'];
+    const [ord, pay] = [`order_WhRb_${RUN_ID}`, `pay_WhRb_${RUN_ID}`];
     // Branch A fixture window on Monday 2026-12-28 is 09:00-11:00 Asia/Kolkata (03:30-05:30 UTC).
     await createDbOrderedHold(fx, now, '2026-12-28T03:30:00.000Z', ord);
     const sendEmail = vi.fn<(msg: EmailMessage) => Promise<void>>(async () => {});
@@ -62,12 +65,12 @@ describe.skipIf(!testDatabaseUrl)('Razorpay webhook edge-case PostgreSQL integra
       failing.processRazorpayWebhook({
         rawBody: raw,
         signature: signDbWebhook(raw),
-        eventId: 'ev_edge_rollback',
+        eventId: EV_ROLLBACK,
       }),
     ).rejects.toThrow('simulated_tx_failure');
 
     const storedEvent = await fx.prisma.paymentWebhookEvent.findFirst({
-      where: { provider: 'razorpay', eventId: 'ev_edge_rollback' },
+      where: { provider: 'razorpay', eventId: EV_ROLLBACK },
     });
     expect(storedEvent).toBeNull();
 
@@ -80,13 +83,13 @@ describe.skipIf(!testDatabaseUrl)('Razorpay webhook edge-case PostgreSQL integra
     const res = await retry.processRazorpayWebhook({
       rawBody: raw,
       signature: signDbWebhook(raw),
-      eventId: 'ev_edge_rollback',
+      eventId: EV_ROLLBACK,
     });
     expect(res.outcome).toBe('refund_required');
   });
 
   it('handles concurrent different event IDs and different captured payment IDs safely', async () => {
-    const [ord, payA, payB] = ['order_WhConflict1', 'pay_ConflictA', 'pay_ConflictB'];
+    const [ord, payA, payB] = [`order_WhCf_${RUN_ID}`, `pay_CfA_${RUN_ID}`, `pay_CfB_${RUN_ID}`];
     await createDbOrderedHold(fx, now, '2026-12-28T04:00:00.000Z', ord);
     const sendEmail = vi.fn<(msg: EmailMessage) => Promise<void>>(async () => {});
     const wh = createPaymentWebhookService({
@@ -102,12 +105,12 @@ describe.skipIf(!testDatabaseUrl)('Razorpay webhook edge-case PostgreSQL integra
       wh.processRazorpayWebhook({
         rawBody: rawA,
         signature: signDbWebhook(rawA),
-        eventId: 'ev_edge_cap_a',
+        eventId: EV_CAP_A,
       }),
       wh.processRazorpayWebhook({
         rawBody: rawB,
         signature: signDbWebhook(rawB),
-        eventId: 'ev_edge_cap_b',
+        eventId: EV_CAP_B,
       }),
     ]);
 

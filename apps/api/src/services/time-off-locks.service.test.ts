@@ -50,6 +50,7 @@ beforeEach(() => {
       appointment: { findMany: mockApptFindMany, updateMany: mockApptUpdateMany },
       timeOff: { create: mockTimeOffCreate },
       auditLog: { create: mockAuditCreate },
+      videoConsultation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     }),
   );
 });

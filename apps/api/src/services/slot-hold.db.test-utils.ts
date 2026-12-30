@@ -99,6 +99,10 @@ export async function setupSlotHoldDbFixture(connectionString: string): Promise<
 export async function cleanupSlotHoldDbFixture(fixture: SlotHoldDbFixture | undefined) {
   if (!fixture) return;
   const { prisma, clinicId } = fixture;
+  await prisma.videoConsultation.deleteMany({ where: { clinicId } });
+  await prisma.payment.deleteMany({ where: { clinicId } });
+  await prisma.emailOtp.deleteMany({ where: { clinicId } });
+  await prisma.auditLog.deleteMany({ where: { clinicId } });
   await prisma.appointment.deleteMany({ where: { clinicId } });
   await prisma.availabilityRule.deleteMany({ where: { clinicId } });
   await prisma.doctorBranch.deleteMany({ where: { clinicId } });

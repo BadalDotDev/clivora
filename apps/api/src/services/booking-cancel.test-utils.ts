@@ -93,6 +93,7 @@ export function resetCancelMocks(defaultAppt = makeCancelAppt()) {
     cb({
       appointment: { findUnique: m.apptFindUnique, updateMany: m.apptUpdateMany },
       auditLog: { create: m.auditCreate },
+      videoConsultation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       $queryRaw: m.queryRaw,
     }),
   );

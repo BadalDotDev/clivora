@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Alert } from '@/components/ui/alert';
 import type { BookingOutcome } from '../utils/booking-wizard.types';
 import { AppointmentDetailsList } from './appointment-details-list';
+import { VirtualAccessLinkCard } from './virtual-access-link-card';
 
 export type BookingConfirmationViewProps = {
   clinic: PublicClinicDetail;
@@ -54,6 +55,10 @@ export function BookingConfirmationView({
           bookingReference={bookingReference}
         />
       </div>
+
+      {booking.visitType === 'virtual' && booking.manageToken && (
+        <VirtualAccessLinkCard clinicSlug={clinic.slug} manageToken={booking.manageToken} />
+      )}
 
       <div className="space-y-2 text-sm text-text-secondary">
         <p>

@@ -12,6 +12,7 @@ import {
   type ClinicApptDetailRow,
 } from './clinic-appointments.helpers';
 import { defaultRefundBoundary, type RefundBoundary } from './time-off.helpers';
+import { syncVideoOnAppointmentTransition } from './video-consultation.helpers';
 
 export type AppointmentTransitionKind = 'complete' | 'no_show' | 'cancel';
 export type AppointmentTransitionActor = 'clinic_admin' | 'doctor';
@@ -149,6 +150,12 @@ export async function runConfirmedAppointmentTransition(params: {
     }
 
     const refundRequired = kind === 'cancel' && paidPayments.length > 0;
+    await syncVideoOnAppointmentTransition(tx, {
+      clinicId,
+      appointmentIds: [appt.id],
+      targetStatus: kind === 'cancel' ? 'cancelled' : 'ended',
+      now: currentTime,
+    });
     await tx.auditLog.create({
       data: {
         clinicId,

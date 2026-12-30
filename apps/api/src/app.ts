@@ -26,6 +26,7 @@ import { createPublicBookingsRouter } from './routes/public-bookings.routes';
 import { createPublicCatalogRouter } from './routes/public-catalog.routes';
 import { createPublicSlotsRouter } from './routes/public-slots.routes';
 import { mountRazorpayWebhookRoute } from './routes/razorpay-webhook.routes';
+import { mountVideoRoutes } from './routes/video-routes.mount';
 import { createAvailabilityService } from './services/availability.service';
 import { createBookingCancelService } from './services/booking-cancel.service';
 import { createBookingConfirmService } from './services/booking-confirm.service';
@@ -149,6 +150,7 @@ export function createApp(config: Config): Express {
   app.use('/clinic/settings', createClinicSettingsRouter(config, clinicSettingsService));
   app.use('/doctor', createDoctorAppointmentsRouter(config, doctorAppointmentsService));
   app.use('/doctor', createDoctorScheduleRouter(config, availabilityService, timeOffService));
+  mountVideoRoutes(app, config, prisma, emailService);
   app.use('/invites', createInviteRouter(config, emailService));
   app.use('/internal/maintenance', createMaintenanceRouter(config, maintenanceService));
   app.use('/platform/clinics', createPlatformClinicRouter(config, clinicService));

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMaintenanceCleanupService } from './maintenance-cleanup.service';
+import { seedMaintenanceVideoConsultations } from './maintenance-cleanup.db.test-utils';
 import {
   cleanupSlotHoldDbFixture,
   setupSlotHoldDbFixture,
@@ -27,7 +28,6 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
       await fx.prisma.paymentWebhookEvent.deleteMany({
         where: { eventId: { in: [oldEvId, recentEvId] } },
       });
-      await fx.prisma.emailOtp.deleteMany({ where: { clinicId: fx.clinicId } });
       await fx.prisma.passwordResetToken.deleteMany({ where: { userId: fx.userId } });
       await fx.prisma.invite.deleteMany({ where: { clinicId: fx.clinicId } });
     }
@@ -113,6 +113,12 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
       ],
     });
 
+    const { staleVc, activeVc } = await seedMaintenanceVideoConsultations(
+      fx,
+      twoDaysAgo,
+      twoHoursFromNow,
+    );
+
     const svc = createMaintenanceCleanupService({ prisma: fx.prisma, now: () => now });
     const first = await svc.runCleanup();
     expect(first.expiredHolds).toBeGreaterThanOrEqual(1);
@@ -120,6 +126,7 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
     expect(first.deletedResetTokens).toBeGreaterThanOrEqual(1);
     expect(first.deletedInvites).toBeGreaterThanOrEqual(1);
     expect(first.deletedWebhookEvents).toBeGreaterThanOrEqual(1);
+    expect(first.endedStaleConsultations).toBeGreaterThanOrEqual(1);
 
     expect(
       (await fx.prisma.appointment.findUniqueOrThrow({ where: { id: staleHold.id } })).status,
@@ -139,6 +146,12 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
     expect(
       await fx.prisma.paymentWebhookEvent.findFirst({ where: { eventId: recentEvId } }),
     ).not.toBeNull();
+    expect(
+      (await fx.prisma.videoConsultation.findUniqueOrThrow({ where: { id: staleVc.id } })).status,
+    ).toBe('ended');
+    expect(
+      (await fx.prisma.videoConsultation.findUniqueOrThrow({ where: { id: activeVc.id } })).status,
+    ).toBe('scheduled');
 
     const second = await svc.runCleanup();
     expect(second).toEqual({
@@ -147,6 +160,7 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
       deletedResetTokens: 0,
       deletedInvites: 0,
       deletedWebhookEvents: 0,
+      endedStaleConsultations: 0,
     });
   });
 });

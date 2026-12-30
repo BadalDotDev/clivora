@@ -79,6 +79,7 @@ beforeEach(() => {
       appointment: { findMany: mockApptFindMany, updateMany: mockApptUpdateMany },
       timeOff: { create: mockTimeOffCreate, deleteMany: mockTimeOffDeleteMany },
       auditLog: { create: mockAuditCreate },
+      videoConsultation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     }),
   );
 });
@@ -117,6 +118,7 @@ describe('createTimeOffService', () => {
         appointment: { findMany: mockApptFindMany, updateMany: mockApptUpdateMany },
         timeOff: { create: mockTimeOffCreate, deleteMany: mockTimeOffDeleteMany },
         auditLog: { create: mockAuditCreate },
+        videoConsultation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       });
       committed = true;
       return result;

@@ -98,6 +98,7 @@ export function resetMocks() {
     cb({
       appointment: { findUnique: m.apptFindUnique, updateMany: m.apptUpdateMany },
       auditLog: { findMany: m.auditFindMany, create: m.auditCreate },
+      videoConsultation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       $queryRaw: m.queryRaw,
     }),
   );
