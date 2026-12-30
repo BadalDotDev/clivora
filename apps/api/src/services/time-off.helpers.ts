@@ -5,7 +5,7 @@ import {
   type TimeOffResponse,
 } from '@clivora/shared';
 import type { Prisma } from '../../generated/prisma/client';
-import type { EmailMessage } from './email.service';
+import { getSafeErrorLogMeta, type EmailMessage } from './email.service';
 
 export type TimeOffRow = {
   id: string;
@@ -170,9 +170,7 @@ export async function sendTimeOffCancellationEmails(
 
   for (const result of results) {
     if (result.status === 'rejected') {
-      console.error('[time-off] cancellation_email_failed', {
-        errorName: result.reason instanceof Error ? result.reason.name : 'UnknownError',
-      });
+      console.error('[time-off] cancellation_email_failed', getSafeErrorLogMeta(result.reason));
     }
   }
 }

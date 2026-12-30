@@ -57,6 +57,8 @@ describe('loadConfig', () => {
       loadConfig({
         ...validEnv,
         NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://clivora.example.com',
+        OTP_SECRET: 'otp-hmac-secret-that-is-at-least-32-chars',
       }),
     ).toThrow(/Invalid environment/);
   });
@@ -66,6 +68,8 @@ describe('loadConfig', () => {
       loadConfig({
         ...validEnv,
         NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://clivora.example.com',
+        OTP_SECRET: 'otp-hmac-secret-that-is-at-least-32-chars',
         EMAIL_FROM: 'noreply@clivora.com',
       }),
     ).toThrow(/Invalid environment/);
@@ -76,6 +80,8 @@ describe('loadConfig', () => {
       loadConfig({
         ...validEnv,
         NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://clivora.example.com',
+        OTP_SECRET: 'otp-hmac-secret-that-is-at-least-32-chars',
         BREVO_API_KEY: 'brevo-api-key',
       }),
     ).toThrow(/Invalid environment/);
@@ -94,6 +100,8 @@ describe('loadConfig', () => {
     const config = loadConfig({
       ...validEnv,
       NODE_ENV: 'production',
+      WEB_ORIGIN: 'https://clivora.example.com',
+      OTP_SECRET: 'otp-hmac-secret-that-is-at-least-32-chars',
       BREVO_API_KEY: 'brevo-api-key',
       EMAIL_FROM: 'noreply@clivora.com',
     });

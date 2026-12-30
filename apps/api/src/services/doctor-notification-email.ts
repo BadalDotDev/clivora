@@ -5,7 +5,7 @@ import type {
   DoctorNotificationEmailJob,
   DoctorNotificationRecipient,
 } from './doctor-notification-jobs';
-import type { EmailMessage } from './email.service';
+import { getSafeErrorLogMeta, type EmailMessage } from './email.service';
 
 export {
   buildCancelledDoctorJob,
@@ -143,11 +143,11 @@ export async function deliverDoctorNotificationEmail(params: {
     await emailService.sendEmail({ to: resolved.email, subject, text });
     return true;
   } catch (error) {
-    const errorName = error instanceof Error ? error.name : 'UnknownError';
+    const meta = getSafeErrorLogMeta(error);
     console.error('[doctor-notify] doctor_email_failed', {
       appointmentId: job.appointmentId,
       event: job.event,
-      errorName,
+      ...meta,
     });
     await prisma.auditLog
       .create({
@@ -159,7 +159,7 @@ export async function deliverDoctorNotificationEmail(params: {
           entityId: job.appointmentId,
           details: {
             event: job.event,
-            errorName,
+            ...meta,
             ...(job.event === 'rescheduled' ? { newStartsAt: job.newStartsAt.toISOString() } : {}),
           },
         },

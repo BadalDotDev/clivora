@@ -18,6 +18,30 @@ export type EmailMessage = {
 
 type EmailFetch = typeof fetch;
 
+export class EmailHttpError extends Error {
+  readonly statusCode: number;
+
+  constructor(statusCode: number) {
+    super(`Brevo email API request failed with status ${statusCode}.`);
+    this.name = 'EmailHttpError';
+    this.statusCode = statusCode;
+  }
+}
+
+export function getSafeErrorLogMeta(error: unknown): { errorName: string; statusCode?: number } {
+  const errorName = error instanceof Error ? error.name : 'UnknownError';
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'statusCode' in error &&
+    typeof error.statusCode === 'number' &&
+    Number.isInteger(error.statusCode)
+  ) {
+    return { errorName, statusCode: error.statusCode };
+  }
+  return { errorName };
+}
+
 function createNamedError(name: string, message: string): Error {
   const error = new Error(message);
   error.name = name;
@@ -94,10 +118,8 @@ export function createEmailService(config: Config, injectedFetch?: EmailFetch) {
         }
 
         if (!response.ok) {
-          throw createNamedError(
-            'EmailHttpError',
-            `Brevo email API request failed with status ${response.status}.`,
-          );
+          void response.body?.cancel().catch(() => {});
+          throw new EmailHttpError(response.status);
         }
 
         return;

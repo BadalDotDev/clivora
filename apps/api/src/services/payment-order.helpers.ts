@@ -71,6 +71,7 @@ export async function loadAndValidateOrderHold(
     });
     return { ok: false, kind: 'expired' };
   }
+  if (appt.status === 'expired') return { ok: false, kind: 'expired' };
   if (appt.status !== 'held' || !appt.holdExpiresAt) {
     return { ok: false, kind: 'not_active' };
   }

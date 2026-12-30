@@ -120,10 +120,33 @@ Create these now so nothing blocks you later. Nothing needs configuring yet.
 
 - Neon (Postgres), then in its SQL editor run `CREATE EXTENSION btree_gist;`
 - Brevo (email) — Clivora uses Brevo's HTTPS transactional email API (`https://api.brevo.com/v3/smtp/email`) over port 443 because Render Free blocks outbound SMTP ports. Configure `BREVO_API_KEY` (a Brevo v3 API key, not an SMTP key) and `EMAIL_FROM` (a verified sender address in Brevo) in `apps/api/.env` and Render.
-- Razorpay (test mode)
+- Razorpay (test mode) — configure `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` together (live keys are rejected).
 - Agora (video)
 
 Then fill in `docs/LIMITS.md` with the real limits you see on each pricing page.
+
+## 9. Production environment and maintenance cleanup
+
+In production (`NODE_ENV=production`), the API also requires:
+
+- `WEB_ORIGIN`: explicit HTTPS frontend origin (no localhost HTTP fallback).
+- `JWT_SECRET` and `JWT_REFRESH_SECRET`: distinct secrets, each at least 32 non-whitespace characters.
+- `OTP_SECRET`: at least 32 non-whitespace characters.
+- `BREVO_API_KEY` (v3 API key, not `xsmtpsib-` SMTP key) and verified `EMAIL_FROM`.
+
+### External maintenance cleanup endpoint
+
+Because Render Free can sleep, Clivora does not use an in-process cron job. Instead, an external scheduler (such as a GitHub Actions scheduled workflow) should call:
+
+- **Endpoint:** `POST /internal/maintenance/cleanup`
+- **Authorization:** `Authorization: Bearer <MAINTENANCE_TOKEN>` (optional env var; at least 32 non-whitespace characters)
+- **Responses:**
+  - `200 { "ok": true }` on success (no row counts or internal details are returned)
+  - `401 { "error": "unauthorized" }` when the bearer token is missing or invalid
+  - `503 { "error": "maintenance_unavailable" }` when `MAINTENANCE_TOKEN` is not configured
+- **Behavior:** Runs one idempotent, bounded batch (up to 200 rows per table) expiring stale `held` appointments and pruning expired OTPs/reset tokens/unaccepted invites older than 24 hours, plus `payment_webhook_events` older than 30 days. Active holds, confirmed appointments, accepted invites, and recent webhook deduplication records are preserved.
+
+No external scheduler is activated by the repository automatically. Configure the schedule and `MAINTENANCE_TOKEN` secret manually when ready.
 
 ## Phase 0 is done when
 

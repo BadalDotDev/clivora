@@ -1,7 +1,7 @@
 import { getLocalDateTimeParts, type VisitType } from '@clivora/shared';
 import type { PrismaClient } from '../../generated/prisma/client';
 import { buildAppointmentIcs } from './calendar-ics';
-import type { EmailMessage } from './email.service';
+import { getSafeErrorLogMeta, type EmailMessage } from './email.service';
 
 export type BookingConfirmationEmailJob = {
   clinicId: string;
@@ -105,10 +105,10 @@ export async function deliverBookingConfirmationEmail(params: {
     });
     return true;
   } catch (error) {
-    const errorName = error instanceof Error ? error.name : 'UnknownError';
+    const meta = getSafeErrorLogMeta(error);
     console.error('[booking-confirm] confirmation_email_failed', {
       appointmentId: job.appointmentId,
-      errorName,
+      ...meta,
     });
     await prisma.appointment
       .updateMany({
@@ -124,7 +124,7 @@ export async function deliverBookingConfirmationEmail(params: {
           action: 'booking.confirmation_email_failed',
           entity: 'appointment',
           entityId: job.appointmentId,
-          details: { errorName },
+          details: meta,
         },
       })
       .catch(() => {});

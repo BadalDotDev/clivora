@@ -15,6 +15,7 @@ import {
   HoldNotActiveError,
   OtpRequiredError,
 } from '../services/booking.errors';
+import { getSafeErrorLogMeta } from '../services/email.service';
 import type { createPaymentOrderService } from '../services/payment-order.service';
 import type { createPaymentVerifyService } from '../services/payment-verify.service';
 import {
@@ -102,6 +103,7 @@ function handlePaymentError(error: unknown, res: Response, next: NextFunction): 
     return;
   }
   if (error instanceof Error && PROVIDER_ERROR_NAMES.has(error.name)) {
+    console.error('[payment] provider_error', getSafeErrorLogMeta(error));
     res.status(502).json({ error: 'payment_provider_error' });
     return;
   }
