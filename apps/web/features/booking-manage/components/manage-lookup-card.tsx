@@ -110,6 +110,20 @@ export function ManageLookupCard({
           {isLoading ? 'Looking up…' : 'Find appointment'}
         </Button>
       </form>
+
+      <div className="space-y-1.5 rounded-xl border border-border bg-surface-muted/60 p-3.5 text-xs leading-relaxed text-text-secondary">
+        <p className="font-semibold text-text-primary">Where do I find these?</p>
+        <p>
+          <span className="font-medium text-text-primary">Clinic identifier:</span> the short slug
+          in the clinic&apos;s{' '}
+          <span className="font-mono text-text-primary">/book/&lt;clinic-slug&gt;</span> URL.
+        </p>
+        <p>
+          <span className="font-medium text-text-primary">Management token:</span> for virtual
+          visits, the value after <span className="font-mono text-text-primary">#token=</span> in
+          your saved consultation link.
+        </p>
+      </div>
     </section>
   );
 }

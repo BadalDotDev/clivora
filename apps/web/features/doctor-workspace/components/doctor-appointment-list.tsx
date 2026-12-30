@@ -3,6 +3,7 @@
 import type { ClinicAppointmentsListResponse, ClinicAppointmentSummary } from '@clivora/shared';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { getAppointmentErrorMessage } from '@/features/appointments/services/appointment-errors';
 import {
   formatAppointmentDateTime,
@@ -44,11 +45,8 @@ export function DoctorAppointmentList({
 }: DoctorAppointmentListProps) {
   if (isLoading && appointments.length === 0) {
     return (
-      <section
-        role="status"
-        className="rounded-lg border border-border bg-surface px-6 py-12 text-center text-sm text-text-secondary"
-      >
-        Loading appointments…
+      <section className="rounded-xl border border-border bg-surface">
+        <PageLoader compact label="Loading appointments…" />
       </section>
     );
   }

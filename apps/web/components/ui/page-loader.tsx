@@ -3,16 +3,25 @@ import { Stethoscope } from 'lucide-react';
 type PageLoaderProps = {
   label?: string;
   fullScreen?: boolean;
+  compact?: boolean;
 };
 
-export function PageLoader({ label = 'Loading…', fullScreen = false }: PageLoaderProps) {
-  const heightClass = fullScreen ? 'min-h-screen' : 'min-h-[55vh]';
+export function PageLoader({
+  label = 'Loading…',
+  fullScreen = false,
+  compact = false,
+}: PageLoaderProps) {
+  const heightClass = fullScreen
+    ? 'min-h-screen bg-background py-12'
+    : compact
+      ? 'min-h-[180px] bg-transparent py-8'
+      : 'min-h-[55vh] bg-background py-12';
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`flex w-full flex-col items-center justify-center gap-4 bg-background px-6 py-12 ${heightClass}`}
+      className={`flex w-full flex-col items-center justify-center gap-4 px-6 ${heightClass}`}
     >
       <div className="relative flex h-20 w-20 items-center justify-center">
         <span

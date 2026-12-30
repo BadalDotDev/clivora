@@ -40,9 +40,11 @@ export function SlotPickerGrid({
   onSelectSlot,
 }: SlotPickerGridProps) {
   return (
-    <div className="space-y-4">
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-text-primary">Date</legend>
+    <div className="space-y-4 rounded-xl border border-border bg-surface-muted/35 p-4 sm:p-5">
+      <fieldset className="space-y-2.5">
+        <legend className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+          Date
+        </legend>
         <div className="flex flex-wrap gap-2">
           {groups.map((group) => {
             const isActive = group.date === activeGroup.date;
@@ -54,10 +56,10 @@ export function SlotPickerGrid({
                 disabled={disabled}
                 onClick={() => onSelectDate(group.date)}
                 className={[
-                  'rounded-md border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60',
+                  'rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm',
                   isActive
                     ? 'border-brand bg-brand text-brand-foreground'
-                    : 'border-border bg-surface text-text-primary hover:border-border-strong hover:bg-surface-muted',
+                    : 'border-border bg-surface text-text-primary hover:border-brand hover:bg-surface-muted',
                 ].join(' ')}
               >
                 {formatClinicDateHeading(group.date)}
@@ -67,11 +69,11 @@ export function SlotPickerGrid({
         </div>
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-text-primary">
+      <fieldset className="space-y-2.5">
+        <legend className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
           Available times for {formatClinicDateHeading(activeGroup.date)}
         </legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
           {activeGroup.slots.map((slot) => {
             const slotIdentity = getSlotIdentity(slot);
             const isSelected = slotIdentity === selectedSlotIdentity;
@@ -83,10 +85,10 @@ export function SlotPickerGrid({
                 disabled={disabled}
                 onClick={() => onSelectSlot(slot)}
                 className={[
-                  'h-11 rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60',
+                  'h-11 rounded-lg border px-3 font-mono text-xs font-medium tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm',
                   isSelected
-                    ? 'border-brand bg-brand-subtle text-brand'
-                    : 'border-border bg-surface text-text-primary hover:border-border-strong hover:bg-surface-muted',
+                    ? 'border-brand bg-brand-subtle text-text-primary shadow-sm'
+                    : 'border-border bg-surface text-text-primary hover:border-brand hover:bg-surface-muted',
                 ].join(' ')}
               >
                 {slot.localStartTime} – {slot.localEndTime}

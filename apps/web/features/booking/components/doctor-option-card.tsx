@@ -21,10 +21,10 @@ export function DoctorOptionCard({
     doctor.yearsExperience === 1 ? '1 yr experience' : `${doctor.yearsExperience} yrs experience`;
 
   const cardClasses = [
-    'w-full rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60',
+    'w-full rounded-xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60',
     isSelected
-      ? 'border-brand bg-brand-subtle/40'
-      : 'border-border bg-surface hover:border-border-strong hover:bg-surface-muted/60',
+      ? 'border-brand bg-brand-subtle/45 shadow-sm'
+      : 'border-border bg-surface hover:border-brand/60 hover:bg-surface-muted/50',
   ].join(' ');
 
   return (
@@ -37,12 +37,12 @@ export function DoctorOptionCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-0.5">
-          <p className="text-base font-semibold text-text-primary">{displayName}</p>
+          <p className="font-display text-base font-semibold text-text-primary">{displayName}</p>
           {doctor.name && <p className="text-sm text-text-secondary">{doctor.specialty}</p>}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold text-text-primary">
+          <span className="font-mono text-sm font-semibold text-text-primary tabular-nums">
             {formatPaiseAsInr(offer.pricePaise)}
           </span>
           {isSelected && (

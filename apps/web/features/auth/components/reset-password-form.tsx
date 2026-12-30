@@ -1,6 +1,7 @@
 'use client';
 
 import { resetPasswordSchema, resetTokenSchema } from '@clivora/shared';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -18,42 +19,10 @@ type FieldErrors = {
 };
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
-  if (hidden) {
-    return (
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
-        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
-        <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
-        <path d="m2 2 20 20" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
+  return hidden ? (
+    <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
+  ) : (
+    <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
   );
 }
 
@@ -209,7 +178,10 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     return (
       <div className="space-y-6">
         <div role="status" aria-live="polite" className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+          <div className="mb-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-success-subtle text-success">
+            <CheckCircle2 size={20} strokeWidth={1.85} aria-hidden="true" />
+          </div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
             Password updated
           </h1>
           <p className="text-sm leading-relaxed text-text-secondary">
@@ -224,7 +196,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
         <Link
           href="/login"
-          className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand px-6 text-base font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="inline-flex h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-base font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           Sign in
         </Link>
@@ -240,7 +212,10 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           aria-live={isTokenInvalidFromApi ? 'assertive' : undefined}
           className="space-y-2"
         >
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+          <div className="mb-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-danger-subtle text-danger">
+            <AlertCircle size={20} strokeWidth={1.85} aria-hidden="true" />
+          </div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
             Invalid or expired reset link
           </h1>
           <p className="text-sm leading-relaxed text-text-secondary">
@@ -252,13 +227,13 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         <div className="flex flex-col gap-3">
           <Link
             href="/forgot-password"
-            className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand px-6 text-base font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            className="inline-flex h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-base font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             Request a new reset link
           </Link>
           <Link
             href="/login"
-            className="inline-flex h-11 w-full items-center justify-center rounded-md border border-border bg-surface px-6 text-base font-medium text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-surface px-6 text-base font-medium text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             Back to sign in
           </Link>
@@ -274,11 +249,14 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   return (
     <div className="space-y-7">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+        <div className="mb-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-subtle text-brand">
+          <KeyRound size={20} strokeWidth={1.85} aria-hidden="true" />
+        </div>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
           Set a new password
         </h1>
         <p className="text-sm leading-relaxed text-text-secondary">
-          Choose a new password for your Clivora staff account.
+          Choose a new password for your Clivora account.
         </p>
       </div>
 
@@ -372,7 +350,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           )}
         </div>
 
-        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full rounded-full">
           {isSubmitting ? 'Resetting password…' : 'Reset password'}
         </Button>
       </form>

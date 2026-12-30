@@ -4,6 +4,7 @@ import type { UpdateClinicSettingsInput } from '@clivora/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { ClinicSettingsForm } from '@/features/clinic-settings/components/clinic-settings-form';
@@ -90,12 +91,8 @@ function ClinicSettingsWorkspaceContent() {
       )}
 
       {settingsQuery.isLoading && (
-        <section
-          role="status"
-          aria-live="polite"
-          className="rounded-lg border border-border bg-surface px-6 py-10 text-center"
-        >
-          <p className="text-sm text-text-secondary">Loading clinic settings…</p>
+        <section className="rounded-xl border border-border bg-surface">
+          <PageLoader compact label="Loading clinic settings…" />
         </section>
       )}
 

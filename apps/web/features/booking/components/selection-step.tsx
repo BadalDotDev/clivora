@@ -71,81 +71,91 @@ export function SelectionStep({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <label htmlFor="booking-branch" className="block text-sm font-medium text-text-primary">
-            Branch
-          </label>
-          <Select
-            id="booking-branch"
-            value={selection.branchId}
-            disabled={disabled || clinic.branches.length === 0}
-            onChange={(event) => handleBranchChange(event.target.value)}
-          >
-            <option value="">Select a branch</option>
-            {clinic.branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name} — {branch.city}
-              </option>
-            ))}
-          </Select>
-          {clinic.branches.length === 0 && (
-            <p className="text-xs text-text-secondary">No branches are currently bookable.</p>
-          )}
-        </div>
+      <section className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
+        <h2 className="font-display text-lg font-semibold tracking-tight text-text-primary">
+          1. Branch, service &amp; visit type
+        </h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <label htmlFor="booking-branch" className="block text-sm font-medium text-text-primary">
+              Branch
+            </label>
+            <Select
+              id="booking-branch"
+              value={selection.branchId}
+              disabled={disabled || clinic.branches.length === 0}
+              onChange={(event) => handleBranchChange(event.target.value)}
+            >
+              <option value="">Select a branch</option>
+              {clinic.branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name} — {branch.city}
+                </option>
+              ))}
+            </Select>
+            {clinic.branches.length === 0 && (
+              <p className="text-xs text-text-secondary">No branches are currently bookable.</p>
+            )}
+          </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="booking-service" className="block text-sm font-medium text-text-primary">
-            Service
-          </label>
-          <Select
-            id="booking-service"
-            value={selection.serviceId}
-            disabled={disabled || !selection.branchId || services.length === 0}
-            onChange={(event) => handleServiceChange(event.target.value)}
-          >
-            <option value="">Select a service</option>
-            {services.map((service) => (
-              <option key={service.id} value={service.id}>
-                {service.name}
-              </option>
-            ))}
-          </Select>
-          {selection.branchId && services.length === 0 && (
-            <p className="text-xs text-text-secondary">No services are available at this branch.</p>
-          )}
-        </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="booking-service"
+              className="block text-sm font-medium text-text-primary"
+            >
+              Service
+            </label>
+            <Select
+              id="booking-service"
+              value={selection.serviceId}
+              disabled={disabled || !selection.branchId || services.length === 0}
+              onChange={(event) => handleServiceChange(event.target.value)}
+            >
+              <option value="">Select a service</option>
+              {services.map((service) => (
+                <option key={service.id} value={service.id}>
+                  {service.name}
+                </option>
+              ))}
+            </Select>
+            {selection.branchId && services.length === 0 && (
+              <p className="text-xs text-text-secondary">
+                No services are available at this branch.
+              </p>
+            )}
+          </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="booking-visit-type"
-            className="block text-sm font-medium text-text-primary"
-          >
-            Visit type
-          </label>
-          <Select
-            id="booking-visit-type"
-            value={selection.visitType}
-            disabled={disabled || !selection.serviceId || visitTypes.length === 0}
-            onChange={(event) => {
-              const nextVisitType = visitTypes.find((type) => type === event.target.value) ?? '';
-              handleVisitTypeChange(nextVisitType);
-            }}
-          >
-            <option value="">Select visit type</option>
-            {visitTypes.map((type) => (
-              <option key={type} value={type}>
-                {getVisitTypeLabel(type)}
-              </option>
-            ))}
-          </Select>
-          {selection.serviceId && visitTypes.length === 0 && (
-            <p className="text-xs text-text-secondary">
-              No visit types are available for this selection.
-            </p>
-          )}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="booking-visit-type"
+              className="block text-sm font-medium text-text-primary"
+            >
+              Visit type
+            </label>
+            <Select
+              id="booking-visit-type"
+              value={selection.visitType}
+              disabled={disabled || !selection.serviceId || visitTypes.length === 0}
+              onChange={(event) => {
+                const nextVisitType = visitTypes.find((type) => type === event.target.value) ?? '';
+                handleVisitTypeChange(nextVisitType);
+              }}
+            >
+              <option value="">Select visit type</option>
+              {visitTypes.map((type) => (
+                <option key={type} value={type}>
+                  {getVisitTypeLabel(type)}
+                </option>
+              ))}
+            </Select>
+            {selection.serviceId && visitTypes.length === 0 && (
+              <p className="text-xs text-text-secondary">
+                No visit types are available for this selection.
+              </p>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {hasSelection && (
         <div className="flex justify-end">
@@ -156,8 +166,10 @@ export function SelectionStep({
       )}
 
       {selection.branchId && selection.serviceId && selection.visitType && (
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-text-primary">Choose a doctor</legend>
+        <fieldset className="space-y-3 rounded-xl border border-border bg-surface p-4 sm:p-5">
+          <legend className="px-1 font-display text-lg font-semibold tracking-tight text-text-primary">
+            2. Choose a doctor
+          </legend>
 
           {doctorMatches.length === 0 ? (
             <p

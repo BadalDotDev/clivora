@@ -4,6 +4,7 @@ import type { CreateClinicClosureInput } from '@clivora/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useBranchesQuery } from '@/features/branches/hooks/use-branches-query';
@@ -101,11 +102,8 @@ export function ClinicClosuresWorkspace() {
       </section>
 
       {closuresQuery.isLoading ? (
-        <section
-          role="status"
-          className="rounded-lg border border-border bg-surface px-6 py-10 text-center text-sm text-text-secondary"
-        >
-          Loading closures…
+        <section className="rounded-xl border border-border bg-surface">
+          <PageLoader compact label="Loading closures…" />
         </section>
       ) : closuresQuery.isError && !closuresQuery.data ? (
         <Alert variant="danger">{getSchedulingErrorMessage(closuresQuery.error)}</Alert>

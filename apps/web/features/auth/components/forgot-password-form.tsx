@@ -1,6 +1,7 @@
 'use client';
 
 import { forgotPasswordSchema } from '@clivora/shared';
+import { CheckCircle2, KeyRound } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -26,35 +27,27 @@ export function ForgotPasswordForm() {
 
   useEffect(() => {
     isMountedRef.current = true;
-
     return () => {
       isMountedRef.current = false;
     };
   }, []);
 
   useEffect(() => {
-    if (isSubmitting || !pendingFocusEmailRef.current) {
-      return;
-    }
-
+    if (isSubmitting || !pendingFocusEmailRef.current) return;
     pendingFocusEmailRef.current = false;
     emailInputRef.current?.focus();
   }, [isSubmitting]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (submittingRef.current) {
-      return;
-    }
-
+    if (submittingRef.current) return;
     setFormError(null);
 
     const parsed = forgotPasswordSchema.safeParse({ email });
-
     if (!parsed.success) {
-      const nextEmailError = parsed.error.flatten().fieldErrors.email?.[0];
-      setEmailError(nextEmailError ?? 'Please enter a valid email address.');
+      setEmailError(
+        parsed.error.flatten().fieldErrors.email?.[0] ?? 'Please enter a valid email address.',
+      );
       emailInputRef.current?.focus();
       return;
     }
@@ -66,31 +59,21 @@ export function ForgotPasswordForm() {
 
     try {
       await requestPasswordReset(parsed.data);
-
-      if (isMountedRef.current) {
-        setIsSubmitted(true);
-      }
+      if (isMountedRef.current) setIsSubmitted(true);
     } catch (error) {
-      if (!isMountedRef.current) {
-        return;
-      }
-
+      if (!isMountedRef.current) return;
       if (error instanceof ApiError && error.code === 'validation_error' && error.details) {
         const serverEmailError = error.details.email?.[0];
-
         if (serverEmailError) {
           setEmailError(serverEmailError);
           pendingFocusEmailRef.current = true;
           return;
         }
       }
-
       setFormError(getForgotPasswordErrorMessage(error));
     } finally {
       submittingRef.current = false;
-      if (isMountedRef.current) {
-        setIsSubmitting(false);
-      }
+      if (isMountedRef.current) setIsSubmitting(false);
     }
   }
 
@@ -98,7 +81,10 @@ export function ForgotPasswordForm() {
     return (
       <div className="space-y-6">
         <div role="status" aria-live="polite" className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+          <div className="mb-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-success-subtle text-success">
+            <CheckCircle2 size={20} strokeWidth={1.85} aria-hidden="true" />
+          </div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
             Check your email
           </h1>
           <p className="text-sm leading-relaxed text-text-secondary">
@@ -115,7 +101,7 @@ export function ForgotPasswordForm() {
         <div className="flex flex-col gap-3">
           <Link
             href="/login"
-            className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand px-6 text-base font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            className="inline-flex h-11 w-full items-center justify-center rounded-full bg-brand px-6 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             Back to sign in
           </Link>
@@ -123,7 +109,7 @@ export function ForgotPasswordForm() {
             type="button"
             variant="outline"
             size="lg"
-            className="w-full"
+            className="w-full rounded-full"
             onClick={() => {
               setIsSubmitted(false);
               setEmail('');
@@ -141,11 +127,14 @@ export function ForgotPasswordForm() {
   return (
     <div className="space-y-7">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+        <div className="mb-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-subtle text-brand">
+          <KeyRound size={20} strokeWidth={1.85} aria-hidden="true" />
+        </div>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
           Reset your password
         </h1>
         <p className="text-sm leading-relaxed text-text-secondary">
-          Enter your staff email address and we will send you a link to reset your password.
+          Enter your email address and we will send you a link to reset your password.
         </p>
       </div>
 
@@ -183,7 +172,7 @@ export function ForgotPasswordForm() {
           )}
         </div>
 
-        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full rounded-full">
           {isSubmitting ? 'Sending reset link…' : 'Send reset link'}
         </Button>
       </form>

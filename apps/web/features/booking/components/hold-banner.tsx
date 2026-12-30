@@ -53,7 +53,7 @@ export function HoldBanner({
     <div
       role="status"
       aria-live="polite"
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${toneClass}`}
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${toneClass}`}
     >
       <div className="space-y-0.5">
         <p className="font-semibold">
@@ -75,7 +75,13 @@ export function HoldBanner({
         </p>
       </div>
 
-      <Button variant="outline" size="sm" disabled={disabled || isReleasing} onClick={onRelease}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="rounded-full"
+        disabled={disabled || isReleasing}
+        onClick={onRelease}
+      >
         {isReleasing ? 'Releasing…' : 'Change slot'}
       </Button>
     </div>

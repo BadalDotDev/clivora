@@ -68,17 +68,20 @@ export function SlotHoldStep({
           />
 
           {!flow.activeHold && flow.selectedSlot && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-muted/40 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand-subtle/35 px-4 py-3.5 sm:px-5">
               <div className="space-y-0.5 text-sm">
-                <p className="font-medium text-text-primary">
+                <p className="font-semibold text-text-primary">
                   Selected: {formatClinicDateHeading(flow.selectedSlot.localDate)} ·{' '}
-                  {flow.selectedSlot.localStartTime} – {flow.selectedSlot.localEndTime}
+                  <span className="font-mono tabular-nums">
+                    {flow.selectedSlot.localStartTime} – {flow.selectedSlot.localEndTime}
+                  </span>
                 </p>
                 <p className="text-xs text-text-secondary">
                   Times shown in {clinic.timezone}. Continuing holds this slot for 10 minutes.
                 </p>
               </div>
               <Button
+                className="rounded-full px-6"
                 disabled={disabled || flow.isBusy}
                 onClick={() => void flow.handleContinueToHold()}
               >

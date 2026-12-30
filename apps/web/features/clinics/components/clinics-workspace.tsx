@@ -4,6 +4,7 @@ import type { ClinicResponse, CreateClinicInput, UpdateClinicInput } from '@cliv
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { notify } from '@/components/ui/toast';
 import { ClinicList } from '@/features/clinics/components/clinic-list';
 import {
@@ -118,12 +119,8 @@ export function ClinicsWorkspace() {
       )}
 
       {isInitialLoading && (
-        <section
-          role="status"
-          aria-live="polite"
-          className="rounded-lg border border-border bg-surface px-6 py-10 text-center"
-        >
-          <p className="text-sm text-text-secondary">Loading clinics…</p>
+        <section className="rounded-xl border border-border bg-surface">
+          <PageLoader compact label="Loading clinics…" />
         </section>
       )}
 

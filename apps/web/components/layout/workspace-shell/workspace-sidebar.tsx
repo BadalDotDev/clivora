@@ -94,7 +94,7 @@ export function WorkspaceSidebar({
   return (
     <aside
       inert={inert}
-      className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface"
+      className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-border lg:bg-surface"
     >
       <div className="flex items-center justify-between gap-2 px-5 py-5">
         <div className="flex items-center gap-2.5">

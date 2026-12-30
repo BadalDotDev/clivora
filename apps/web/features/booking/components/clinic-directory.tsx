@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageLoader } from '@/components/ui/page-loader';
 import { usePublicClinicsQuery } from '../hooks/use-public-booking-queries';
 import { getBookingErrorMessage } from '../services/booking-errors';
 import { ClinicDirectoryCard } from './clinic-directory-card';
@@ -81,15 +82,7 @@ export function ClinicDirectory() {
         </div>
       )}
 
-      {clinicsQuery.isPending && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="rounded-xl border border-border bg-surface p-6 text-sm text-text-secondary shadow-sm"
-        >
-          Loading available clinics…
-        </div>
-      )}
+      {clinicsQuery.isPending && <PageLoader label="Loading available clinics…" />}
 
       {clinicsQuery.isError && !hasLoaded && (
         <Alert variant="danger" className="flex flex-wrap items-center justify-between gap-3">
@@ -166,9 +159,9 @@ export function ClinicDirectory() {
       )}
 
       {hasLoaded && filteredClinics.length > 0 && (
-        <ul className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          {filteredClinics.map((clinic) => (
-            <ClinicDirectoryCard key={clinic.slug} clinic={clinic} />
+        <ul className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {filteredClinics.map((clinic, index) => (
+            <ClinicDirectoryCard key={clinic.slug} clinic={clinic} index={index} />
           ))}
         </ul>
       )}

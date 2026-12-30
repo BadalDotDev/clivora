@@ -1,6 +1,7 @@
 'use client';
 
 import { inviteTokenSchema, type InviteRole } from '@clivora/shared';
+import { MailCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -129,7 +130,10 @@ export function AcceptInviteForm({ role, token }: AcceptInviteFormProps) {
   return (
     <div className="space-y-7">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+        <div className="mb-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-subtle text-brand">
+          <MailCheck size={20} strokeWidth={1.85} aria-hidden="true" />
+        </div>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
           {isDoctor ? 'Accept doctor invitation' : 'Accept clinic admin invitation'}
         </h1>
         <p className="text-sm leading-relaxed text-text-secondary">
@@ -174,7 +178,7 @@ export function AcceptInviteForm({ role, token }: AcceptInviteFormProps) {
             }
           }}
         />
-        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full rounded-full">
           {isSubmitting ? 'Creating account…' : 'Accept invitation'}
         </Button>
       </form>

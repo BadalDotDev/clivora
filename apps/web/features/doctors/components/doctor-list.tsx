@@ -4,6 +4,7 @@ import type { DoctorResponse } from '@clivora/shared';
 import { useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { DoctorListRow } from '@/features/doctors/components/doctor-list-row';
 import { useUpdateDoctorMutation } from '@/features/doctors/hooks/use-doctor-mutations';
 import { useDoctorsQuery } from '@/features/doctors/hooks/use-doctors-query';
@@ -85,12 +86,8 @@ export function DoctorList({
 
   if (isInitialLoading) {
     return (
-      <section
-        role="status"
-        aria-live="polite"
-        className="rounded-lg border border-border bg-surface px-6 py-10 text-center"
-      >
-        <p className="text-sm text-text-secondary">Loading doctors…</p>
+      <section className="rounded-xl border border-border bg-surface">
+        <PageLoader compact label="Loading doctors…" />
       </section>
     );
   }

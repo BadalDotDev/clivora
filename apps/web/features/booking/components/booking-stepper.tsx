@@ -20,17 +20,11 @@ export function BookingStepper({ currentStep }: BookingStepperProps) {
           const isCurrent = step.id === currentStep;
           const isComplete = activeIndex > index;
 
-          const circleClass = isCurrent
-            ? 'bg-brand text-brand-foreground'
+          const pillClass = isCurrent
+            ? 'bg-brand text-brand-foreground border-brand'
             : isComplete
-              ? 'bg-brand-subtle text-brand'
-              : 'bg-surface-muted text-text-secondary';
-
-          const labelClass = isCurrent
-            ? 'font-semibold text-text-primary'
-            : isComplete
-              ? 'font-medium text-brand'
-              : 'text-text-secondary';
+              ? 'bg-brand-subtle text-brand border-brand/25'
+              : 'bg-surface text-text-secondary border-border';
 
           return (
             <li
@@ -39,20 +33,18 @@ export function BookingStepper({ currentStep }: BookingStepperProps) {
               className="flex items-center gap-2"
             >
               <span
-                aria-hidden="true"
-                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${circleClass}`}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1 text-xs font-semibold transition-colors ${pillClass}`}
               >
-                {index + 1}
-              </span>
-              <span className={`text-sm ${labelClass}`}>
-                {step.label}
-                {isComplete && <span className="sr-only"> (completed)</span>}
+                <span aria-hidden="true" className="font-mono text-[11px]">
+                  {index + 1}
+                </span>
+                <span>
+                  {step.label}
+                  {isComplete && <span className="sr-only"> (completed)</span>}
+                </span>
               </span>
               {index < STEPS.length - 1 && (
-                <span
-                  aria-hidden="true"
-                  className="mx-1 hidden h-px w-6 bg-border sm:inline-block"
-                />
+                <span aria-hidden="true" className="hidden h-px w-4 bg-border sm:inline-block" />
               )}
             </li>
           );

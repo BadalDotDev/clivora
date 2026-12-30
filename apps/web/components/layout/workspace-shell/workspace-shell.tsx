@@ -111,8 +111,11 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         inert={isDrawerVisible}
       />
 
-      <main inert={isDrawerVisible} className="flex-1 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-        <div className="mx-auto w-full max-w-5xl">{children}</div>
+      <main
+        inert={isDrawerVisible}
+        className="min-w-0 flex-1 overflow-x-clip px-5 py-8 sm:px-8 lg:px-10 lg:py-10"
+      >
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
     </div>
   );

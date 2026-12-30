@@ -1,158 +1,95 @@
-'use client';
-
 import Link from 'next/link';
-import { useState } from 'react';
 import { BrandMark } from '@/components/ui/brand-mark';
-
-type VisitTab = 'virtual' | 'in_person';
+import { HomeFaqSection } from '@/features/home/components/home-faq-section';
+import { HomeVisitModes } from '@/features/home/components/home-visit-modes';
 
 const STEPS = [
-  { num: '01', title: 'Choose a clinic', body: 'Pick a branch, service, visit type, and doctor.' },
+  {
+    num: '01',
+    title: 'Choose clinic, branch, service & doctor',
+    body: 'Select a clinic, pick the branch and visit service, and view available clinicians.',
+  },
   {
     num: '02',
-    title: 'Hold an open slot',
-    body: 'Reserve your time temporarily while checking out.',
+    title: 'Hold real-time slot (no account)',
+    body: 'Place a temporary hold on an open slot as a guest without creating a password.',
   },
   {
     num: '03',
-    title: 'Verify by email',
-    body: 'Confirm your guest details with a 6-digit OTP code.',
+    title: 'Verify with 6-digit email OTP',
+    body: 'Confirm your booking email with a quick 6-digit one-time verification code.',
   },
   {
     num: '04',
-    title: 'Confirm or join',
-    body: 'Pay at clinic or test checkout, then join video visits.',
+    title: 'Confirm & join in-person or video',
+    body: 'Complete pay-at-clinic or online checkout and join in person or via browser video.',
   },
 ] as const;
 
 export function HomeCareBands() {
-  const [tab, setTab] = useState<VisitTab>('virtual');
-
   return (
     <>
-      <section id="visit-options" className="bg-ink-surface py-16 text-ink-foreground md:py-24">
+      <HomeVisitModes />
+
+      <section id="how-it-works" className="bg-brand-subtle py-12 text-text-primary md:py-16">
         <div className="mx-auto max-w-7xl px-5 md:px-8 lg:px-12">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-brand-subtle">
-                Two visit modes
-              </p>
-              <h2 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">
-                Built for browser video and in-clinic visits.
+          <div className="mb-8 flex flex-col justify-between gap-4 md:mb-10 md:flex-row md:items-end">
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-primary">
+                How It Works
+              </span>
+              <h2 className="font-display text-3xl font-semibold tracking-tight text-text-primary md:text-5xl">
+                Four calm steps from clinic choice to visit.
               </h2>
             </div>
-
-            <div
-              className="inline-flex self-start rounded-full border border-white/15 bg-white/5 p-1"
-              role="tablist"
-              aria-label="Visit mode"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'virtual'}
-                onClick={() => setTab('virtual')}
-                className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${tab === 'virtual' ? 'bg-brand text-white' : 'text-ink-muted hover:text-white'}`}
-              >
-                Video consultation
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'in_person'}
-                onClick={() => setTab('in_person')}
-                className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${tab === 'in_person' ? 'bg-brand text-white' : 'text-ink-muted hover:text-white'}`}
-              >
-                In-person visit
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div className="clivora-glass-dark rounded-2xl p-6">
-              <p className="text-xs font-semibold uppercase tracking-wider text-brand-subtle">
-                {tab === 'virtual' ? '1:1 Browser Room' : 'Branch Scheduling'}
-              </p>
-              <h3 className="mt-2 font-display text-2xl font-semibold">
-                {tab === 'virtual'
-                  ? 'Join directly from your private link'
-                  : 'Clear clinic-local times before you travel'}
-              </h3>
-              <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-                {tab === 'virtual'
-                  ? 'Virtual appointments generate a private fragment link for pre-join camera/mic checks and live 1:1 browser video — no app download required.'
-                  : 'Every slot reflects live doctor availability, branch assignments, clinic closures, and buffer rules in the clinic timezone.'}
-              </p>
-            </div>
-
-            <div className="clivora-glass-dark rounded-2xl p-6">
-              <p className="text-xs font-semibold uppercase tracking-wider text-brand-subtle">
-                {tab === 'virtual' ? 'Email OTP Recovery' : 'Flexible Payment Modes'}
-              </p>
-              <h3 className="mt-2 font-display text-2xl font-semibold">
-                {tab === 'virtual'
-                  ? 'Recover access safely if you lose the link'
-                  : 'Pay at clinic or online test mode'}
-              </h3>
-              <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-                {tab === 'virtual'
-                  ? 'Lost your room link? Request a fresh one-time recovery code using your booking reference and verified email address.'
-                  : 'Clinics configure either pay-at-clinic confirmation or Razorpay test-mode checkout. No real money is charged in this demo.'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="how-it-works" className="bg-brand-subtle py-16 md:py-20">
-        <div className="mx-auto max-w-7xl px-5 md:px-8 lg:px-12">
-          <div className="max-w-2xl space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-brand">
-              How it works
+            <p className="max-w-md text-sm leading-relaxed text-text-secondary md:text-base">
+              Built around guest booking — no account creation, no phone trees.
             </p>
-            <h2 className="font-display text-3xl font-semibold tracking-tight text-text-primary md:text-4xl">
-              Four clear steps from discovery to visit.
-            </h2>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
             {STEPS.map((step) => (
               <div
                 key={step.num}
-                className="rounded-xl border border-brand/15 bg-surface p-5 shadow-sm"
+                className="flex flex-col gap-2.5 rounded-xl bg-surface p-5 shadow-sm"
               >
-                <span className="font-mono text-xs font-semibold text-brand">{step.num}</span>
-                <h3 className="mt-2 font-display text-lg font-semibold text-text-primary">
+                <span className="font-mono text-xs font-semibold text-brand tabular-nums">
+                  {step.num}
+                </span>
+                <h3 className="font-display text-xl font-semibold leading-snug text-text-primary">
                   {step.title}
                 </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-text-secondary">{step.body}</p>
+                <p className="text-sm leading-relaxed text-text-secondary">{step.body}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="bg-background py-16 md:py-20">
-        <div className="mx-auto flex max-w-4xl flex-col items-center gap-5 px-5 text-center md:px-8">
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-text-primary md:text-4xl">
-            Ready to try the guest booking flow?
-          </h2>
-          <p className="max-w-xl text-sm leading-relaxed text-text-secondary sm:text-base">
-            Pick any demo clinic to explore live scheduling, temporary holds, email verification,
-            and browser video rooms.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
+      <HomeFaqSection />
+
+      <section className="bg-gradient-to-br from-ink-surface via-[#322d47] to-brand py-12 text-ink-foreground md:py-16">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-5 md:px-8 lg:flex-row lg:items-center lg:px-12">
+          <div className="max-w-2xl space-y-2.5">
+            <h2 className="font-display text-3xl font-semibold tracking-tight text-white md:text-5xl">
+              Ready to book your next visit?
+            </h2>
+            <p className="text-sm leading-relaxed text-brand-subtle md:text-base">
+              Pick a clinic to view live scheduling, hold an open slot, and confirm in minutes.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/book"
-              className="inline-flex items-center justify-center rounded-full bg-brand px-7 py-3 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-hover"
+              className="inline-flex items-center justify-center whitespace-nowrap rounded-full bg-brand-subtle px-7 py-3.5 text-sm font-semibold text-ink-surface transition-colors hover:bg-white"
             >
               Book appointment
             </Link>
             <Link
-              href="/login"
-              className="inline-flex items-center justify-center rounded-full border border-border bg-surface px-6 py-3 text-sm font-semibold text-text-primary transition-colors hover:border-brand"
+              href="/manage"
+              className="inline-flex items-center justify-center whitespace-nowrap rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
             >
-              Open staff workspace
+              Manage booking
             </Link>
           </div>
         </div>

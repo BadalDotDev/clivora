@@ -121,7 +121,7 @@ export function DoctorAppointmentsWorkspace() {
         }}
       />
 
-      <div className={state.selectedId ? 'grid grid-cols-1 gap-6 xl:grid-cols-[1fr_24rem]' : ''}>
+      <div>
         <DoctorAppointmentList
           appointments={listQuery.data?.appointments ?? []}
           timezone={listQuery.data?.clinicTimezone ?? timezone}

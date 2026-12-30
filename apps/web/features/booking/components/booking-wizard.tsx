@@ -122,7 +122,9 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
 
       {wizard.currentStep === 'select' && wizard.activeHold && (
         <div className="flex justify-end border-t border-border pt-4">
-          <Button onClick={() => wizard.goToStep('verify')}>Continue to verification</Button>
+          <Button className="rounded-full px-6" onClick={() => wizard.goToStep('verify')}>
+            Continue to verification
+          </Button>
         </div>
       )}
 
@@ -138,7 +140,9 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
           />
           {wizard.verifiedPatient && (
             <div className="flex justify-end border-t border-border pt-4">
-              <Button onClick={() => wizard.goToStep('confirm')}>Continue to confirmation</Button>
+              <Button className="rounded-full px-6" onClick={() => wizard.goToStep('confirm')}>
+                Continue to confirmation
+              </Button>
             </div>
           )}
         </div>

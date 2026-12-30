@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useBranchesQuery } from '@/features/branches/hooks/use-branches-query';
@@ -62,11 +63,7 @@ export function ClinicDoctorAvailabilityPanel({ doctor }: { doctor: DoctorRespon
     (branchesQuery.isError || assignedQuery.isError || availabilityQuery.isError) && !hasLoaded;
 
   if (isLoading) {
-    return (
-      <p role="status" className="py-6 text-center text-sm text-text-secondary">
-        Loading doctor availability…
-      </p>
-    );
+    return <PageLoader compact label="Loading doctor availability…" />;
   }
 
   if (isError) {

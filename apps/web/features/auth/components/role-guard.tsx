@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { SignOutButton } from '@/features/auth/components/sign-out-button';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { getRoleHomePath, isRoleAllowed } from '@/features/auth/utils/role-routes';
@@ -82,20 +83,16 @@ export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
 
   if (status === 'loading') {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
-        <p role="status" aria-live="polite" className="text-sm text-text-secondary">
-          Checking your session…
-        </p>
+      <main className="bg-background">
+        <PageLoader fullScreen label="Checking your session…" />
       </main>
     );
   }
 
   if (shouldRedirectToLogin) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
-        <p role="status" aria-live="polite" className="text-sm text-text-secondary">
-          Redirecting to sign in…
-        </p>
+      <main className="bg-background">
+        <PageLoader fullScreen label="Redirecting to sign in…" />
       </main>
     );
   }

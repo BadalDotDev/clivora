@@ -4,6 +4,7 @@ import type { VideoJoinResponse } from '@clivora/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { usePatientVideoSession } from '../hooks/use-patient-video-session';
 import { useVideoCall } from '../hooks/use-video-call';
 import { useVideoTabGuard } from '../hooks/use-video-tab-guard';
@@ -95,7 +96,7 @@ export function PatientVideoPage({ clinicSlug }: { clinicSlug: string }) {
       </div>
 
       {(!session.initialized || session.isLoading) && (
-        <p className="text-sm text-text-secondary">Loading consultation details…</p>
+        <PageLoader compact label="Loading consultation details…" />
       )}
       {takenOverElsewhere && (
         <Alert variant="warning">This consultation was opened in another browser tab.</Alert>
