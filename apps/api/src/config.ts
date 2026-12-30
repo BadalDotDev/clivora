@@ -1,40 +1,59 @@
 import { razorpayTestKeyIdSchema } from '@clivora/shared';
 import { z } from 'zod';
 
+const envSecretSchema = (name: string) =>
+  z
+    .string()
+    .min(32, `${name} must be at least 32 characters.`)
+    .refine(
+      (secret) => secret.trim().length >= 32,
+      `${name} must be at least 32 non-whitespace characters.`,
+    );
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
 
-  // The one browser origin allowed to call the API.
-  WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
+  // The one browser origin allowed to call the API. Required to be HTTPS in production.
+  WEB_ORIGIN: z.string().url().optional(),
 
   APP_VERSION: z.string().min(1).default('0.1.0'),
 
-  // Secret used to sign and verify JWT access tokens.
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters.'),
+  JWT_SECRET: envSecretSchema('JWT_SECRET'),
+  JWT_REFRESH_SECRET: envSecretSchema('JWT_REFRESH_SECRET'),
 
-  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters.'),
-
-  BREVO_API_KEY: z.string().trim().min(1).optional(),
-  EMAIL_FROM: z.string().trim().email().optional(),
-
-  // Keyed HMAC secret for hashing 6-digit guest email OTPs (Batch 3+).
-  OTP_SECRET: z
+  BREVO_API_KEY: z
     .string()
-    .min(32, 'OTP_SECRET must be at least 32 characters.')
+    .trim()
+    .min(1)
     .refine(
-      (secret) => secret.trim().length >= 32,
-      'OTP_SECRET must be at least 32 non-whitespace characters.',
+      (key) => !key.startsWith('xsmtpsib-'),
+      'BREVO_API_KEY must be a Brevo v3 API key, not an SMTP key.',
     )
     .optional(),
+  EMAIL_FROM: z.string().trim().email().optional(),
 
-  // Razorpay test-mode credentials (Batch 4+). Live keys are explicitly rejected.
+  // Keyed HMAC secret for hashing 6-digit guest email OTPs. Required in production.
+  OTP_SECRET: envSecretSchema('OTP_SECRET').optional(),
+
+  // Optional bearer secret authorizing external maintenance cleanup requests.
+  MAINTENANCE_TOKEN: envSecretSchema('MAINTENANCE_TOKEN').optional(),
+
+  // Razorpay test-mode credentials. Live keys are explicitly rejected.
   RAZORPAY_KEY_ID: razorpayTestKeyIdSchema.optional(),
   RAZORPAY_KEY_SECRET: z.string().trim().min(1).optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().trim().min(1).optional(),
 });
 
 const validatedEnvSchema = envSchema.superRefine((values, ctx) => {
+  if (values.JWT_SECRET.trim() === values.JWT_REFRESH_SECRET.trim()) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['JWT_REFRESH_SECRET'],
+      message: 'JWT_REFRESH_SECRET must differ from JWT_SECRET.',
+    });
+  }
+
   const razorpayFields = [
     values.RAZORPAY_KEY_ID,
     values.RAZORPAY_KEY_SECRET,
@@ -59,9 +78,24 @@ const validatedEnvSchema = envSchema.superRefine((values, ctx) => {
     return;
   }
 
-  const requiredFields = ['BREVO_API_KEY', 'EMAIL_FROM'] as const;
+  if (!values.WEB_ORIGIN) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['WEB_ORIGIN'],
+      message: 'WEB_ORIGIN is required in production.',
+    });
+  } else {
+    const parsedOrigin = new URL(values.WEB_ORIGIN);
+    if (parsedOrigin.protocol !== 'https:') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WEB_ORIGIN'],
+        message: 'WEB_ORIGIN must use HTTPS in production.',
+      });
+    }
+  }
 
-  for (const field of requiredFields) {
+  for (const field of ['BREVO_API_KEY', 'EMAIL_FROM', 'OTP_SECRET'] as const) {
     if (!values[field]) {
       ctx.addIssue({
         code: 'custom',
@@ -80,11 +114,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   }
 
   const values = parsed.data;
+  const webOrigin = new URL(values.WEB_ORIGIN ?? 'http://localhost:3000').origin;
 
   return {
     nodeEnv: values.NODE_ENV,
     port: values.PORT,
-    webOrigin: new URL(values.WEB_ORIGIN).origin,
+    webOrigin,
     version: values.APP_VERSION,
     jwtSecret: values.JWT_SECRET,
     jwtRefreshSecret: values.JWT_REFRESH_SECRET,
@@ -93,6 +128,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
       from: values.EMAIL_FROM,
     },
     otpSecret: values.OTP_SECRET,
+    maintenanceToken: values.MAINTENANCE_TOKEN,
     razorpay: {
       keyId: values.RAZORPAY_KEY_ID,
       keySecret: values.RAZORPAY_KEY_SECRET,

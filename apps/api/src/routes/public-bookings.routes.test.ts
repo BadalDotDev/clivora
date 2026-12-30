@@ -6,9 +6,11 @@ import {
   HoldExpiredError,
   InvalidOtpError,
   OtpAttemptsExceededError,
+  OtpDeliveryError,
   OtpRequiredError,
   PaymentRequiredError,
 } from '../services/booking.errors';
+import { OtpConfigurationError } from '../services/otp-crypto';
 import { PublicResourceNotFoundError } from '../services/slot-hold.serialization';
 import { createPublicBookingsRouter } from './public-bookings.routes';
 
@@ -140,6 +142,18 @@ describe('/public/bookings routes', () => {
       mockConfirm.mockRejectedValueOnce(err);
       const res = await request(app)
         .post('/public/bookings/confirm')
+        .send({ clinicSlug: 'sunrise-health', holdId, holdToken: token, patient });
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual({ error: code });
+    }
+
+    for (const [err, status, code] of [
+      [new OtpDeliveryError(), 503, 'email_delivery_unavailable'],
+      [new OtpConfigurationError(), 503, 'otp_unavailable'],
+    ] as const) {
+      mockRequestOtp.mockRejectedValueOnce(err);
+      const res = await request(app)
+        .post('/public/bookings/otp/request')
         .send({ clinicSlug: 'sunrise-health', holdId, holdToken: token, patient });
       expect(res.status).toBe(status);
       expect(res.body).toEqual({ error: code });

@@ -21,6 +21,16 @@ export class RazorpayConfigurationError extends Error {
   }
 }
 
+export class RazorpayHttpError extends Error {
+  readonly statusCode: number;
+
+  constructor(operation: RazorpayRequestOptions['operation'], statusCode: number) {
+    super(`Razorpay ${operation} request failed with status ${statusCode}.`);
+    this.name = 'RazorpayHttpError';
+    this.statusCode = statusCode;
+  }
+}
+
 function createNamedError(name: string, message: string): Error {
   const error = new Error(message);
   error.name = name;
@@ -66,10 +76,8 @@ export async function executeRazorpayJsonRequest(
     });
 
     if (!response.ok) {
-      throw createNamedError(
-        'RazorpayHttpError',
-        `Razorpay ${options.operation} request failed with status ${response.status}.`,
-      );
+      void response.body?.cancel().catch(() => {});
+      throw new RazorpayHttpError(options.operation, response.status);
     }
 
     try {

@@ -13,10 +13,12 @@ import {
   OtpDeliveryError,
   OtpResendCooldownError,
 } from './booking.errors';
-import type { EmailMessage } from './email.service';
+import { getSafeErrorLogMeta, type EmailMessage } from './email.service';
 import { verifyHoldTokenHash } from './hold-token';
 import { assertOtpSecret, generateOtpCode, hashOtpCode } from './otp-crypto';
 import { PublicResourceNotFoundError } from './slot-hold.serialization';
+
+type RequestOtpTxResult = { ok: true; expiresAt: Date } | { ok: false; error: HoldExpiredError };
 
 export async function requestBookingOtpRecord(params: {
   prisma: PrismaClient;
@@ -42,7 +44,7 @@ export async function requestBookingOtpRecord(params: {
     code,
   );
 
-  const expiresAt = await prisma.$transaction(async (tx) => {
+  const outcome = await prisma.$transaction<RequestOtpTxResult>(async (tx) => {
     await lockClinicAndDoctorByIds(tx, ctx.clinicId, ctx.doctorId);
     const currentTime = now();
 
@@ -58,8 +60,9 @@ export async function requestBookingOtpRecord(params: {
         where: { id: appt.id, clinicId: ctx.clinicId, status: 'held' },
         data: { status: 'expired' },
       });
-      throw new HoldExpiredError();
+      return { ok: false, error: new HoldExpiredError() };
     }
+    if (appt.status === 'expired') return { ok: false, error: new HoldExpiredError() };
     if (appt.status !== 'held') throw new HoldNotActiveError();
 
     // Filter revokedAt: null so delivery-failure revocations do not block immediate retry,
@@ -112,8 +115,11 @@ export async function requestBookingOtpRecord(params: {
         attempts: 0,
       },
     });
-    return nextExpiry;
+    return { ok: true, expiresAt: nextExpiry };
   });
+
+  if (!outcome.ok) throw outcome.error;
+  const expiresAt = outcome.expiresAt;
 
   try {
     await emailService.sendEmail({
@@ -129,9 +135,7 @@ export async function requestBookingOtpRecord(params: {
       ].join('\n'),
     });
   } catch (err) {
-    console.error('[booking-otp] email_delivery_failed', {
-      errorName: err instanceof Error ? err.name : 'UnknownError',
-    });
+    console.error('[booking-otp] email_delivery_failed', getSafeErrorLogMeta(err));
     try {
       await prisma.emailOtp.updateMany({
         where: { id: otpId, clinicId: ctx.clinicId, usedAt: null, revokedAt: null },

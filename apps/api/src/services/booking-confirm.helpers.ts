@@ -2,9 +2,53 @@ import type { BookingConfirmation, VisitType } from '@clivora/shared';
 import type { BookingConfirmationEmailJob } from './booking-confirmation-email';
 import type { VerifiedHoldContext } from './booking-hold.helpers';
 import {
+  BookingAlreadyConfirmedError,
+  HoldExpiredError,
+  HoldNotActiveError,
+} from './booking.errors';
+import {
   buildConfirmedDoctorJob,
   type DoctorNotificationEmailJob,
 } from './doctor-notification-email';
+import { verifyHoldTokenHash } from './hold-token';
+import { PublicResourceNotFoundError } from './slot-hold.serialization';
+
+export type ConfirmTxResult =
+  | {
+      ok: true;
+      booking: BookingConfirmation;
+      emailJob: BookingConfirmationEmailJob;
+      doctorJob: DoctorNotificationEmailJob;
+      committedAt: Date;
+    }
+  | { ok: false; error: 'expired' };
+
+export function throwConfirmConflictError(
+  latest: { status: string; holdExpiresAt: Date | null; holdTokenHash: string | null } | null,
+  holdToken: string,
+  currentTime: Date,
+): never {
+  if (!latest || !verifyHoldTokenHash(holdToken, latest.holdTokenHash)) {
+    throw new PublicResourceNotFoundError('Hold not found.');
+  }
+  if (
+    latest.status === 'expired' ||
+    (latest.status === 'held' && (!latest.holdExpiresAt || latest.holdExpiresAt <= currentTime))
+  ) {
+    throw new HoldExpiredError();
+  }
+  if (latest.status === 'confirmed') {
+    throw new BookingAlreadyConfirmedError();
+  }
+  if (
+    latest.status === 'cancelled' ||
+    latest.status === 'completed' ||
+    latest.status === 'no_show'
+  ) {
+    throw new HoldNotActiveError();
+  }
+  throw new BookingAlreadyConfirmedError();
+}
 
 type ConfirmedPayAtClinicAppt = {
   id: string;

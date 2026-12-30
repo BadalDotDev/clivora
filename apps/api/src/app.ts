@@ -1,7 +1,8 @@
 import { healthResponseSchema, type HealthResponse } from '@clivora/shared';
 import cors from 'cors';
-import express, { type ErrorRequestHandler, type Express } from 'express';
+import express, { type Express } from 'express';
 import helmet from 'helmet';
+import { createApiErrorHandler, createAuthUserLookup } from './app-helpers';
 import type { Config } from './config';
 import { prisma } from './lib/prisma';
 import { createAuthRouter } from './routes/auth.routes';
@@ -17,6 +18,7 @@ import { createClinicSettingsRouter } from './routes/clinic-settings.routes';
 import { createDoctorAppointmentsRouter } from './routes/doctor-appointments.routes';
 import { createDoctorScheduleRouter } from './routes/doctor-schedule.routes';
 import { createInviteRouter } from './routes/invite.routes';
+import { createMaintenanceRouter } from './routes/maintenance.routes';
 import { createPlatformClinicRouter } from './routes/platform-clinic.routes';
 import { createPublicBookingManageRouter } from './routes/public-booking-manage.routes';
 import { createPublicBookingPaymentsRouter } from './routes/public-booking-payments.routes';
@@ -39,6 +41,7 @@ import { createDoctorAppointmentsService } from './services/doctor-appointments.
 import { createDoctorAssignmentService } from './services/doctor-assignment.service';
 import { createDoctorService } from './services/doctor.service';
 import { createEmailService } from './services/email.service';
+import { createMaintenanceCleanupService } from './services/maintenance-cleanup.service';
 import { createPasswordResetService } from './services/password-reset.service';
 import { createPaymentOrderService } from './services/payment-order.service';
 import { createPaymentVerifyService } from './services/payment-verify.service';
@@ -49,12 +52,10 @@ import { createServiceService } from './services/service.service';
 import { createSlotHoldService } from './services/slot-hold.service';
 import { createTimeOffService } from './services/time-off.service';
 
-function isMalformedJsonError(err: unknown): boolean {
-  return err instanceof SyntaxError && 'status' in err && err.status === 400 && 'body' in err;
-}
-
 export function createApp(config: Config): Express {
   const app = express();
+  app.locals.authUserLookup = createAuthUserLookup(prisma);
+  const maintenanceService = createMaintenanceCleanupService({ prisma });
   const emailService = createEmailService(config);
   const availabilityService = createAvailabilityService({ prisma });
   const branchService = createBranchService({ prisma });
@@ -104,7 +105,13 @@ export function createApp(config: Config): Express {
     webOrigin: config.webOrigin,
   });
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+      },
+    }),
+  );
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -143,6 +150,7 @@ export function createApp(config: Config): Express {
   app.use('/doctor', createDoctorAppointmentsRouter(config, doctorAppointmentsService));
   app.use('/doctor', createDoctorScheduleRouter(config, availabilityService, timeOffService));
   app.use('/invites', createInviteRouter(config, emailService));
+  app.use('/internal/maintenance', createMaintenanceRouter(config, maintenanceService));
   app.use('/platform/clinics', createPlatformClinicRouter(config, clinicService));
   app.use('/public', createPublicCatalogRouter(publicCatalogService));
   app.use('/public', createPublicSlotsRouter(slotHoldService));
@@ -174,23 +182,7 @@ export function createApp(config: Config): Express {
     res.status(404).json({ error: 'not_found' });
   });
 
-  const onError: ErrorRequestHandler = (err, _req, res, next) => {
-    if (res.headersSent) {
-      next(err);
-      return;
-    }
-
-    if (isMalformedJsonError(err)) {
-      res.status(400).json({ error: 'invalid_json' });
-      return;
-    }
-
-    console.error('[api] unhandled_error', {
-      errorName: err instanceof Error ? err.name : 'UnknownError',
-    });
-    res.status(500).json({ error: 'internal_error' });
-  };
-  app.use(onError);
+  app.use(createApiErrorHandler());
 
   return app;
 }

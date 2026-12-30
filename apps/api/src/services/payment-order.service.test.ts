@@ -91,6 +91,18 @@ describe('createPaymentOrderService validation and reuse', () => {
     expect(mocks.patientUpsert).not.toHaveBeenCalled();
   });
 
+  it('returns HoldExpiredError without updating DB when hold is already expired', async () => {
+    mocks.apptFindUnique
+      .mockResolvedValueOnce(baseAppt)
+      .mockResolvedValueOnce({ ...baseAppt, status: 'expired', holdExpiresAt: now });
+    await expect(makePaymentOrderService().createPaymentOrder(baseInput)).rejects.toBeInstanceOf(
+      HoldExpiredError,
+    );
+    expect(mocks.apptUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.patientUpsert).not.toHaveBeenCalled();
+    expect(mocks.createOrder).not.toHaveBeenCalled();
+  });
+
   it('rejects new order creation with < 90s left, but reuses matching pending order', async () => {
     const soonAppt = { ...baseAppt, holdExpiresAt: new Date(now.getTime() + 89_000) };
     mocks.apptFindUnique.mockResolvedValueOnce(baseAppt).mockResolvedValueOnce(soonAppt);

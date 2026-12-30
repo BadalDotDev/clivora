@@ -117,6 +117,7 @@ describe('/public/bookings/payment routes', () => {
       [new Error('rzp_test_secret raw db failure'), 500, 'internal_error'],
     ] as const;
 
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const [err, status, code] of cases) {
       mockVerifyPayment.mockRejectedValueOnce(err);
       const res = await request(app).post('/public/bookings/payment/verify').send(validVerifyBody);
@@ -124,6 +125,10 @@ describe('/public/bookings/payment routes', () => {
       expect(res.body).toEqual({ error: code });
       assertNoSensitiveLeak(res.body);
     }
+    expect(errSpy).toHaveBeenCalledWith('[payment] provider_error', {
+      errorName: 'RazorpayHttpError',
+    });
+    errSpy.mockRestore();
   });
 
   it('maps order domain and configuration errors without leaking sensitive details', async () => {

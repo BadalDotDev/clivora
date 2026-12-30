@@ -18,7 +18,10 @@ import { PublicResourceNotFoundError } from './slot-hold.serialization';
 
 type VerifyTxResult =
   | { ok: true; email: string; verifiedAt: Date }
-  | { ok: false; error: InvalidOtpError | OtpExpiredError | OtpAttemptsExceededError };
+  | {
+      ok: false;
+      error: HoldExpiredError | InvalidOtpError | OtpExpiredError | OtpAttemptsExceededError;
+    };
 
 export async function verifyBookingOtpRecord(params: {
   prisma: PrismaClient;
@@ -46,8 +49,9 @@ export async function verifyBookingOtpRecord(params: {
         where: { id: appt.id, clinicId: ctx.clinicId, status: 'held' },
         data: { status: 'expired' },
       });
-      throw new HoldExpiredError();
+      return { ok: false, error: new HoldExpiredError() };
     }
+    if (appt.status === 'expired') return { ok: false, error: new HoldExpiredError() };
     if (appt.status !== 'held') throw new HoldNotActiveError();
 
     const otp = await tx.emailOtp.findFirst({

@@ -100,9 +100,11 @@ export async function handleWebhookCaptured(
       appt,
       payment,
       reason:
-        appt.status !== 'held'
-          ? 'payment_captured_for_inactive_hold'
-          : 'payment_captured_without_otp',
+        appt.status === 'expired'
+          ? 'late_payment_after_hold_expiry'
+          : appt.status !== 'held'
+            ? 'payment_captured_for_inactive_hold'
+            : 'payment_captured_without_otp',
       razorpayPaymentId: entity.id,
       currentTime,
     });

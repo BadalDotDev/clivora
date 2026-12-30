@@ -13,6 +13,7 @@ const accessTokenClaimsSchema = z.object({
   sub: z.string().min(1),
   role: z.nativeEnum(UserRole),
   clinicId: z.string().uuid().nullable(),
+  tokenVersion: z.number().int().min(0).optional(),
 });
 
 const refreshTokenClaimsSchema = z.object({
@@ -25,6 +26,7 @@ export type AccessTokenPayload = {
   userId: string;
   role: UserRoleType;
   clinicId: string | null;
+  tokenVersion?: number;
 };
 
 export type RefreshTokenPayload = {
@@ -43,6 +45,7 @@ export async function signAccessToken(user: AccessTokenPayload, secret: string):
   return new SignJWT({
     role: user.role,
     clinicId: user.clinicId,
+    ...(user.tokenVersion !== undefined ? { tokenVersion: user.tokenVersion } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(user.userId)
@@ -72,6 +75,7 @@ export async function verifyAccessToken(
     userId: claims.sub,
     role: claims.role,
     clinicId: claims.clinicId,
+    ...(claims.tokenVersion !== undefined ? { tokenVersion: claims.tokenVersion } : {}),
   };
 }
 
