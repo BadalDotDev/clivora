@@ -144,7 +144,7 @@ apps/web/
     auth-provider.tsx   Authenticated session state with optional onSessionReset hook
 ```
 
-Guest booking, payment, video consultation, and pending invitation listing/revocation have not been implemented yet.
+Pending invitation listing and revocation have not been implemented yet. Guest booking, appointment management, Razorpay test-mode payments, and Agora video consultations are implemented.
 
 ### State management and server-state conventions
 
