@@ -1,8 +1,8 @@
 # Free-tier limits
 
-Phase 0 task: open each pricing page, copy the real current limits into this table, and fill in
-the date. Everything marked "to verify" comes from memory and may be out of date. If a service
-turns out not to fit, change the plan before building on it.
+Open each pricing page, copy the real current limits into this table, and fill in the date.
+Everything marked "to verify" comes from memory and may be out of date. If a service turns out not
+to fit, change the plan before building on it.
 
 | Service            | What we use it for                | Limits that matter                                                                                                                                   | Verified on |
 | ------------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |

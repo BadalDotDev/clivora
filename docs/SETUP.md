@@ -1,15 +1,15 @@
-# Setup guide (Phase 0)
+# Setup guide
 
 Follow these steps in order. Each one ends with a way to check it worked.
 
 ## 1. Install the tools
 
-You need Git, Node 22 and pnpm 10.
+You need Git, Node 22+, and pnpm (installed via Corepack from `packageManager` in `package.json`).
 
 ```bash
-node -v            # should print v22.x
+node -v            # should print v22.x or newer
 corepack enable    # makes the pnpm version in package.json available
-pnpm -v            # should print 10.x
+pnpm -v
 ```
 
 ## 2. Prepare the project locally
@@ -112,7 +112,7 @@ Render's free service sleeps when idle, so the first request after a pause is sl
 
 Check: the monitor shows "Up".
 
-Optionally create a free Sentry account now. We wire it into the code in a later phase.
+Optionally create a free Sentry account if you plan to add error tracking.
 
 ## 8. Create the other accounts
 
@@ -155,9 +155,7 @@ No external scheduler is activated by the repository automatically. Configure th
    - `AGORA_APP_ID=<your-agora-app-id>`
    - `AGORA_APP_CERTIFICATE=<your-agora-app-certificate>`
      Never put `AGORA_APP_CERTIFICATE` in `apps/web` or any `NEXT_PUBLIC_*` variable.
-3. Apply the additive Prisma migration (`20261230153000_phase5_video_consultations`) to the appropriate database:
-   - **Neon test branch:** Already applied.
-   - **Production database:** Not applied. Production migration is manual, requires explicit approval, and must be applied before deploying code that depends on the new schema (`video_consultations` and `EmailOtpPurpose.video_recovery`).
+3. Apply the additive Prisma migration (`20261230153000_phase5_video_consultations`) to the appropriate database before deploying code that depends on the new schema (`video_consultations` and `EmailOtpPurpose.video_recovery`). Both Neon test and production databases have already had this migration applied.
 4. **HTTPS and browser permissions:** Camera and microphone access (`getUserMedia`) requires a secure context (`https://` in production or `http://localhost` locally). Routes `/consult/[clinicSlug]` and `/doctor/appointments/[id]/video` send `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(self), microphone=(self), geolocation=()`, and Agora `connect-src` CSP headers.
 5. **Unconfigured behavior:** Leaving both `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` unset is valid; setting only one fails API config validation on startup. Video join and recovery-verify endpoints fail closed with `503 { "error": "video_unavailable" }`.
 6. **Manual 2-browser test procedure (after migrating and configuring Agora):**
@@ -165,13 +163,3 @@ No external scheduler is activated by the repository automatically. Configure th
    - Copy/open the private `/consult/<clinicSlug>#token=<manageToken>` link from the confirmation screen in an incognito browser or second device. Confirm the `#token=...` fragment disappears immediately from the address bar.
    - Sign in as the assigned doctor in the primary browser, open the appointment, and click **Open video consultation** -> **Join consultation**.
    - Verify two-way audio/video, mic mute, camera toggle, duplicate-tab warning, doctor **End consultation** confirmation, and patient OTP recovery (booking reference + booking email).
-
-## Phase 0 is done when
-
-- [ ] A push to `main` runs CI and it passes.
-- [ ] Render deploys the API and `/health` works.
-- [ ] Vercel deploys the web app and shows the API status.
-- [ ] `main` is protected, and you merge through pull requests.
-- [ ] UptimeRobot watches `/health`.
-- [ ] All accounts exist and `docs/LIMITS.md` is filled in.
-- [ ] `btree_gist` works on Neon.
