@@ -1,6 +1,8 @@
 'use client';
 
 import type { VideoJoinResponse } from '@clivora/shared';
+import { ArrowLeft, Video } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -85,15 +87,34 @@ export function PatientVideoPage({ clinicSlug }: { clinicSlug: string }) {
   }, [inCall, session.consultation?.status, leaveCall]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <div className="space-y-1">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-text-primary">
-          Video consultation
-        </h1>
-        <p className="text-sm text-text-secondary">
-          Join your appointment video room. Keep this tab open during your consultation.
-        </p>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-7 py-2 sm:py-4">
+      <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Link
+            href="/book"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+          >
+            <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
+            Browse clinics
+          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl">
+              Video consultation
+            </h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-subtle px-2.5 py-0.5 text-xs font-semibold text-brand">
+              <Video size={12} strokeWidth={2} aria-hidden="true" />
+              1:1 browser video
+            </span>
+          </div>
+          <p className="text-sm text-text-secondary">
+            Join your scheduled video room from this browser — no app required. Keep this tab open
+            during your visit.
+          </p>
+        </div>
+        <span className="shrink-0 self-start rounded-full border border-border bg-surface px-3 py-1 font-mono text-xs text-text-secondary sm:self-end">
+          /consult/{clinicSlug}
+        </span>
+      </header>
 
       {(!session.initialized || session.isLoading) && (
         <PageLoader compact label="Loading consultation details…" />

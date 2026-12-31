@@ -19,18 +19,13 @@ export function HomeVisitModes() {
                 <img
                   src="/clinics/video_consultation.jpg"
                   alt="Patient speaking with a clinician during a browser video consultation"
-                  className="aspect-[4/3] w-full object-cover object-top"
+                  className="aspect-[4/3] w-full object-cover object-right"
                 />
               ) : (
-                <video
-                  src="/brand/hero-consultation.mp4"
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  aria-label="In-person consultation room preview"
-                  className="aspect-[4/3] w-full origin-top-left scale-[1.12] object-cover object-top"
+                <img
+                  src="/clinics/in_person_visit.jpg"
+                  alt="Doctor consulting with a patient inside a calm clinic room"
+                  className="aspect-[4/3] w-full object-cover object-right"
                 />
               )}
             </div>
