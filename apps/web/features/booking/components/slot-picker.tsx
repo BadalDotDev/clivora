@@ -112,7 +112,7 @@ export function SlotPicker({
         </h2>
         {data && (
           <p className="font-mono text-xs text-text-secondary">
-            {data.clinicTimezone} · {data.slotMinutes} min slot
+            Times shown in {data.clinicTimezone} · {data.slotMinutes} min slot
           </p>
         )}
       </div>

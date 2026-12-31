@@ -45,7 +45,8 @@ describe('AvailabilityEditor', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add block' }));
     const branchSelects = screen.getAllByLabelText('Branch');
-    fireEvent.change(branchSelects[1]!, { target: { value: branchB.id } });
+    await user.click(branchSelects[1]!);
+    await user.click(screen.getByRole('option', { name: branchB.name }));
 
     await user.click(screen.getByRole('button', { name: 'Save schedule' }));
     expect(screen.getByRole('alert').textContent).toContain('cannot overlap across branches');
