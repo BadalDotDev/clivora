@@ -4,6 +4,7 @@ import type { BranchResponse } from '@clivora/shared';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { BranchListRow } from '@/features/branches/components/branch-list-row';
 
 type BranchListProps = {
@@ -31,12 +32,8 @@ export function BranchList({
 
   if (isLoading) {
     return (
-      <section
-        role="status"
-        aria-live="polite"
-        className="rounded-lg border border-border bg-surface px-6 py-10 text-center"
-      >
-        <p className="text-sm text-text-secondary">Loading branches…</p>
+      <section className="rounded-xl border border-border bg-surface">
+        <PageLoader compact label="Loading branches…" />
       </section>
     );
   }

@@ -84,7 +84,7 @@ type ClinicSettingsSectionProps = {
   fieldErrors: ClinicFormFieldErrors;
   disabled: boolean;
   timezoneRef: RefObject<HTMLInputElement | null>;
-  paymentModeRef: RefObject<HTMLSelectElement | null>;
+  paymentModeRef: RefObject<HTMLButtonElement | null>;
   cancellationHoursRef: RefObject<HTMLInputElement | null>;
   minNoticeHoursRef: RefObject<HTMLInputElement | null>;
   onTimezoneChange: (value: string) => void;
@@ -132,22 +132,16 @@ export function ClinicSettingsSection({
 
         <ClinicSelectField
           id={fieldIds.paymentMode}
-          name="paymentMode"
           label="Payment mode"
           selectRef={paymentModeRef}
           value={values.paymentMode}
+          options={PAYMENT_MODE_OPTIONS}
           hint="Online payments are simulated test workflows only."
           hintId={paymentModeHintId}
           error={fieldErrors.paymentMode}
           disabled={disabled}
-          onChange={(event) => onPaymentModeChange(event.target.value as PaymentMode)}
-        >
-          {PAYMENT_MODE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </ClinicSelectField>
+          onChange={(value) => onPaymentModeChange(value as PaymentMode)}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

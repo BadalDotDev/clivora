@@ -48,7 +48,7 @@ describe('SlotHoldStep selection and hold creation', () => {
     render(wrapWithQueryClient(<SlotHoldStep clinic={holdTestClinic} />));
     await selectFullBookingAndSlot();
 
-    expect(screen.getByText(/Selected: Mon, 15 Jun · 09:30 – 10:00/i)).toBeTruthy();
+    expect(screen.getByText(/Mon, 15 Jun · 09:30 – 10:00/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: '09:30 – 10:00' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -56,7 +56,7 @@ describe('SlotHoldStep selection and hold creation', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Dermatology/i }));
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Hold slot & continue/i })).toBeNull();
+      expect(screen.getByRole('button', { name: /Select a time slot/i })).toBeTruthy();
     });
     expect(createHoldMock).not.toHaveBeenCalled();
   });

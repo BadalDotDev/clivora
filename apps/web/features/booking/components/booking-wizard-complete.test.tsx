@@ -71,7 +71,7 @@ function buildConfirmed(): ConfirmBookingResponse {
 }
 
 async function advanceThroughOtp() {
-  await waitFor(() => expect(screen.getByLabelText('Branch')).toBeTruthy());
+  await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Branch' })).toBeTruthy());
   await selectFullBookingAndSlot();
   fireEvent.click(screen.getByRole('button', { name: /Hold slot & continue/i }));
   await waitFor(() => expect(screen.getByLabelText('Full name')).toBeTruthy());

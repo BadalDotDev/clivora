@@ -3,7 +3,6 @@
 import { clinicAppointmentIdParamSchema, type DoctorAppointmentsQuery } from '@clivora/shared';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Alert } from '@/components/ui/alert';
 import { AppointmentDetailPanel } from '@/features/appointments/components/appointment-detail-panel';
 import { useAppointmentsWorkspaceState } from '@/features/appointments/components/use-appointments-workspace-state';
 import {
@@ -99,9 +98,6 @@ export function DoctorAppointmentsWorkspace() {
         error={overviewQuery.error}
       />
 
-      {state.successMessage && <Alert variant="success">{state.successMessage}</Alert>}
-      {state.actionError && <Alert variant="danger">{state.actionError}</Alert>}
-
       <DoctorAppointmentFilters
         query={doctorQuery}
         searchDraft={state.searchDraft}
@@ -125,7 +121,7 @@ export function DoctorAppointmentsWorkspace() {
         }}
       />
 
-      <div className={state.selectedId ? 'grid grid-cols-1 gap-6 xl:grid-cols-[1fr_24rem]' : ''}>
+      <div>
         <DoctorAppointmentList
           appointments={listQuery.data?.appointments ?? []}
           timezone={listQuery.data?.clinicTimezone ?? timezone}

@@ -41,7 +41,7 @@ export function VideoRoom({
   onEndConsultation,
 }: VideoRoomProps) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {status === 'reconnecting' && (
         <Alert variant="warning">Connection interrupted. Reconnecting to the call…</Alert>
       )}
@@ -55,20 +55,28 @@ export function VideoRoom({
       )}
       {errorMessage && <Alert variant="danger">{errorMessage}</Alert>}
 
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-border bg-slate-950 sm:aspect-video">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/10 bg-ink-stage shadow-lg sm:aspect-video">
         <div ref={remoteContainerRef} className="h-full w-full" aria-label={remoteLabel} />
         {!hasRemoteVideo && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-slate-200">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-ink-muted">
             {hasRemoteParticipant
               ? `${remoteLabel} has their camera turned off.`
               : `Waiting for ${remoteLabel} to join…`}
           </div>
         )}
 
-        <div className="absolute bottom-3 right-3 h-24 w-32 overflow-hidden rounded-md border border-white/20 bg-slate-900 shadow-lg sm:h-32 sm:w-44">
+        <div className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs font-medium text-ink-foreground backdrop-blur-md">
+          <span
+            className={`h-2 w-2 rounded-full ${hasRemoteParticipant ? 'bg-success' : 'bg-warning'}`}
+            aria-hidden="true"
+          />
+          {remoteLabel}
+        </div>
+
+        <div className="absolute bottom-3 right-3 h-24 w-32 overflow-hidden rounded-xl border border-white/20 bg-ink-surface shadow-lg sm:h-32 sm:w-44">
           <div ref={localContainerRef} className="h-full w-full" aria-label="Your video preview" />
           {isCamOff && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-900/90 text-xs text-slate-200">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-ink-surface/95 text-xs text-ink-muted">
               Camera off
             </div>
           )}

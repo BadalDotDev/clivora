@@ -1,5 +1,6 @@
 'use client';
 
+import { Menu } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { WorkspaceMobileDrawer } from '@/components/layout/workspace-shell/workspace-mobile-drawer';
@@ -10,24 +11,6 @@ import { useAuth } from '@/features/auth/hooks/use-auth';
 
 const menuButtonClasses =
   'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
-
-function MenuIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 6h16M4 12h16M4 18h16" />
-    </svg>
-  );
-}
 
 type WorkspaceShellProps = {
   children: ReactNode;
@@ -94,16 +77,18 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             onClick={() => setIsMobileMenuOpen(true)}
             className={menuButtonClasses}
           >
-            <MenuIcon />
+            <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
           </button>
           <div className="flex items-center gap-2.5">
-            <BrandMark />
-            <span className="text-base font-semibold tracking-tight text-text-primary">
+            <BrandMark size="sm" />
+            <span className="font-display text-base font-semibold tracking-tight text-text-primary">
               Clivora
             </span>
           </div>
         </div>
-        <span className="text-xs font-medium text-text-secondary">{config.workspaceLabel}</span>
+        <span className="rounded-full bg-brand-subtle px-2.5 py-0.5 text-xs font-semibold text-text-primary">
+          {config.workspaceLabel}
+        </span>
       </header>
 
       <WorkspaceMobileDrawer
@@ -126,8 +111,11 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         inert={isDrawerVisible}
       />
 
-      <main inert={isDrawerVisible} className="flex-1 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-        <div className="mx-auto w-full max-w-5xl">{children}</div>
+      <main
+        inert={isDrawerVisible}
+        className="min-w-0 flex-1 overflow-x-clip px-5 py-8 sm:px-8 lg:px-10 lg:py-10"
+      >
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
     </div>
   );

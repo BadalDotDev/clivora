@@ -3,6 +3,7 @@ import type { ServiceResponse } from '@clivora/shared';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { notify } from '@/components/ui/toast';
 import {
   createService,
   listServices,
@@ -33,7 +34,10 @@ beforeEach(() => {
   updateServiceMock.mockResolvedValue({ service: activeService });
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  notify.dismissAll();
+  cleanup();
+});
 
 describe('ServicesWorkspace', () => {
   it('shows loading, empty, and error/retry states cleanly', async () => {
@@ -83,8 +87,6 @@ describe('ServicesWorkspace', () => {
     resolveCreate({
       service: { ...activeService, id: 'cc0e8400-e29b-41d4-a716-446655440000', name: 'ECG Test' },
     });
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe('Service "ECG Test" was created.'),
-    );
+    await waitFor(() => expect(screen.getByText('Service "ECG Test" was created.')).toBeTruthy());
   });
 });

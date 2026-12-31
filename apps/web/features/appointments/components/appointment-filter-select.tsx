@@ -1,6 +1,6 @@
 'use client';
 
-import { Select } from '@/components/ui/select';
+import { DropdownSelect } from '@/components/ui/dropdown-select';
 
 type AppointmentFilterSelectProps = {
   id: string;
@@ -18,18 +18,16 @@ export function AppointmentFilterSelect({
   onChange,
 }: AppointmentFilterSelectProps) {
   return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-text-secondary">
-        {label}
-      </label>
-      <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">All</option>
-        {options.map(([optValue, optLabel]) => (
-          <option key={optValue} value={optValue}>
-            {optLabel}
-          </option>
-        ))}
-      </Select>
-    </div>
+    <DropdownSelect
+      id={id}
+      label={label}
+      value={value}
+      variant="pill"
+      options={[
+        { value: '', label: 'All' },
+        ...options.map(([val, lbl]) => ({ value: val, label: lbl })),
+      ]}
+      onChange={onChange}
+    />
   );
 }

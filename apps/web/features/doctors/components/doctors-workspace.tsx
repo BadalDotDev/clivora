@@ -2,8 +2,8 @@
 
 import type { DoctorResponse } from '@clivora/shared';
 import { useEffect, useRef, useState } from 'react';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { DoctorList } from '@/features/doctors/components/doctor-list';
 import {
@@ -27,7 +27,6 @@ function DoctorsWorkspaceContent() {
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ManagementTab>('profile');
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const inviteHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -42,7 +41,6 @@ function DoctorsWorkspaceContent() {
     if (doctorsQuery.isSuccess && selectedDoctorId !== null && selectedDoctor === null) {
       setSelectedDoctorId(null);
       setActiveTab('profile');
-      setSuccessMessage(null);
     }
   }, [doctorsQuery.isSuccess, selectedDoctorId, selectedDoctor]);
 
@@ -55,14 +53,12 @@ function DoctorsWorkspaceContent() {
   }, [isInviteOpen]);
 
   function handleEditDoctor(doctor: DoctorResponse) {
-    setSuccessMessage(null);
     setIsInviteOpen(false);
     setSelectedDoctorId(doctor.id);
     setActiveTab('profile');
   }
 
   function handleOpenInvite() {
-    setSuccessMessage(null);
     setSelectedDoctorId(null);
     setActiveTab('profile');
     setIsInviteOpen(true);
@@ -77,12 +73,12 @@ function DoctorsWorkspaceContent() {
     const label = getDoctorDisplayName(updated);
     setSelectedDoctorId(null);
     setActiveTab('profile');
-    setSuccessMessage(`Doctor "${label}" profile was updated.`);
+    notify.success(`Doctor "${label}" profile was updated.`);
   }
 
   function handleInviteSent(email: string) {
     setIsInviteOpen(false);
-    setSuccessMessage(`Doctor invitation sent to ${email}.`);
+    notify.success(`Doctor invitation sent to ${email}.`);
   }
 
   return (
@@ -99,8 +95,6 @@ function DoctorsWorkspaceContent() {
           Invite doctor
         </Button>
       </div>
-
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
 
       {isInviteOpen && (
         <section
@@ -134,7 +128,6 @@ function DoctorsWorkspaceContent() {
           activeTab={activeTab}
           headingRef={panelHeadingRef}
           onSelectTab={(tab) => {
-            setSuccessMessage(null);
             setActiveTab(tab);
           }}
           onClose={handleClosePanel}
@@ -145,7 +138,7 @@ function DoctorsWorkspaceContent() {
       <DoctorList
         editingDoctorId={selectedDoctor?.id ?? null}
         onEdit={handleEditDoctor}
-        onStatusChanged={() => setSuccessMessage(null)}
+        onStatusChanged={() => undefined}
       />
     </div>
   );

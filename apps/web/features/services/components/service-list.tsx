@@ -4,6 +4,7 @@ import type { ServiceResponse } from '@clivora/shared';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { ServiceListRow } from '@/features/services/components/service-list-row';
 
 type ServiceListProps = {
@@ -34,12 +35,8 @@ export function ServiceList({
 
   if (isLoading) {
     return (
-      <section
-        role="status"
-        aria-live="polite"
-        className="rounded-lg border border-border bg-surface px-6 py-10 text-center"
-      >
-        <p className="text-sm text-text-secondary">Loading services…</p>
+      <section className="rounded-xl border border-border bg-surface">
+        <PageLoader compact label="Loading services…" />
       </section>
     );
   }

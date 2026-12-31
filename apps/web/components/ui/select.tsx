@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { forwardRef, type SelectHTMLAttributes } from 'react';
 
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
@@ -6,25 +7,6 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
 
 const baseStyles =
   'h-11 w-full cursor-pointer appearance-none rounded-md border bg-surface py-2 pl-3.5 pr-10 text-sm text-text-primary shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary disabled:opacity-60';
-
-function ChevronDownIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary"
-    >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
   { hasError = false, className, children, ...props },
@@ -41,7 +23,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       <select ref={ref} className={classes} {...props}>
         {children}
       </select>
-      <ChevronDownIcon />
+      <ChevronDown
+        size={16}
+        strokeWidth={2}
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary"
+      />
     </div>
   );
 });

@@ -9,8 +9,8 @@ import {
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DropdownSelect } from '@/components/ui/dropdown-select';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 import { useUpsertDoctorServiceMutation } from '@/features/doctors/hooks/use-doctor-mutations';
 import { getDoctorErrorMessage } from '@/features/doctors/services/doctors.service';
 import {
@@ -72,7 +72,7 @@ export function DoctorServiceAssignmentForm({
   const isMountedRef = useRef(true);
   const currentDoctorIdRef = useRef(doctorId);
   const activeSubmitIdRef = useRef(0);
-  const serviceSelectRef = useRef<HTMLSelectElement>(null);
+  const serviceSelectRef = useRef<HTMLButtonElement>(null);
   const priceInputRef = useRef<HTMLInputElement>(null);
 
   if (currentDoctorIdRef.current !== doctorId) {
@@ -258,22 +258,18 @@ export function DoctorServiceAssignmentForm({
           <label htmlFor={serviceFieldId} className="block text-sm font-medium text-text-primary">
             Service
           </label>
-          <Select
+          <DropdownSelect
             ref={serviceSelectRef}
             id={serviceFieldId}
+            label="Service"
             value={selectedServiceId}
+            options={availableServices.map((item) => ({ value: item.id, label: item.name }))}
             hasError={Boolean(serviceError)}
             disabled={effectiveDisabled}
-            aria-invalid={Boolean(serviceError)}
-            aria-describedby={serviceErrorId}
-            onChange={(event) => handleServiceChange(event.target.value)}
-          >
-            {availableServices.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
+            ariaInvalid={Boolean(serviceError)}
+            ariaDescribedBy={serviceErrorId}
+            onChange={handleServiceChange}
+          />
           {serviceError && (
             <p id={serviceErrorId} className="text-xs text-danger">
               {serviceError}

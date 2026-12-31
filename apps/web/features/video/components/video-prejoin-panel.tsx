@@ -1,6 +1,7 @@
 'use client';
 
 import type { VideoAppointmentSummary, VideoSessionSummary } from '@clivora/shared';
+import { Video } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { formatAppointmentDateTime } from '@/features/appointments/utils/appointment-display.utils';
@@ -29,17 +30,23 @@ export function VideoPrejoinPanel({
   const isClosed = consultation.status === 'ended' || consultation.status === 'cancelled';
 
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-surface p-5 shadow-sm sm:p-6">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold text-text-primary">{appointment.serviceName}</h2>
-        <p className="text-sm text-text-secondary">
-          {appointment.clinicName} · {appointment.doctorLabel} · Ref{' '}
-          <span className="font-mono">{appointment.bookingReference}</span>
-        </p>
-        <p className="text-sm text-text-secondary">
-          Scheduled: {formatAppointmentDateTime(appointment.startsAt, appointment.clinicTimezone)} (
-          {appointment.clinicTimezone})
-        </p>
+    <div className="space-y-5 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+        <div className="space-y-1">
+          <h2 className="font-display text-xl font-semibold text-text-primary">
+            {appointment.serviceName}
+          </h2>
+          <p className="text-sm text-text-secondary">
+            {appointment.clinicName} · {appointment.doctorLabel}
+          </p>
+          <p className="font-mono text-xs text-text-secondary tabular-nums">
+            Scheduled: {formatAppointmentDateTime(appointment.startsAt, appointment.clinicTimezone)}{' '}
+            ({appointment.clinicTimezone})
+          </p>
+        </div>
+        <span className="rounded-lg border border-border bg-surface-muted px-3 py-1 font-mono text-xs font-semibold text-brand tabular-nums">
+          Ref {appointment.bookingReference}
+        </span>
       </div>
 
       {role === 'patient' && !isClosed && !consultation.doctorJoinedAt && (
@@ -70,17 +77,28 @@ export function VideoPrejoinPanel({
       {errorMessage && <Alert variant="danger">{errorMessage}</Alert>}
 
       <p className="text-xs text-text-secondary">
-        Portfolio demo video consultation — synthetic data only. No recording is enabled. Your
-        browser will ask for camera and microphone access when you join.
+        No recording is enabled. Your browser will ask for camera and microphone access when you
+        join.
       </p>
 
       <div className="flex flex-wrap gap-3">
         {duplicateTab ? (
-          <Button type="button" onClick={onTakeover} disabled={isJoining || !consultation.canJoin}>
+          <Button
+            type="button"
+            className="rounded-full"
+            onClick={onTakeover}
+            disabled={isJoining || !consultation.canJoin}
+          >
             Take over call here
           </Button>
         ) : (
-          <Button type="button" onClick={onJoin} disabled={isJoining || !consultation.canJoin}>
+          <Button
+            type="button"
+            className="rounded-full px-6"
+            onClick={onJoin}
+            disabled={isJoining || !consultation.canJoin}
+          >
+            <Video size={16} strokeWidth={1.75} aria-hidden="true" />
             {isJoining ? 'Joining…' : 'Join consultation'}
           </Button>
         )}

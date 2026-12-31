@@ -2,9 +2,8 @@
 
 import type { PublicClinicDetail } from '@clivora/shared';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { formatClinicDateHeading } from '../utils/booking-selection.utils';
 import type { ActiveBookingHold } from '../utils/booking-wizard.types';
+import { BookingSummaryCard } from './booking-summary-card';
 import { HoldBanner } from './hold-banner';
 import { SelectionStep } from './selection-step';
 import { SlotPicker } from './slot-picker';
@@ -14,6 +13,7 @@ export type SlotHoldStepProps = {
   clinic: PublicClinicDetail;
   onHoldCreated?: (activeHold: ActiveBookingHold) => void;
   onHoldCleared?: (reason: HoldClearReason) => void;
+  onContinueToVerify?: () => void;
   disabled?: boolean;
   showSelectionUi?: boolean;
 };
@@ -27,6 +27,7 @@ export function SlotHoldStep({
   clinic,
   onHoldCreated,
   onHoldCleared,
+  onContinueToVerify,
   disabled = false,
   showSelectionUi = true,
 }: SlotHoldStepProps) {
@@ -34,22 +35,29 @@ export function SlotHoldStep({
   const selectionDisabled = disabled || flow.isBusy;
   const pickerDisabled = disabled || flow.isBusy || flow.activeHold !== null;
 
+  if (!showSelectionUi) {
+    return (
+      <div className="space-y-4">
+        {flow.notice && <Alert variant="warning">{flow.notice.message}</Alert>}
+        {flow.activeHold && (
+          <HoldBanner
+            hold={flow.activeHold.hold}
+            isReleasing={flow.isReleasingHold}
+            disabled={disabled}
+            onRelease={() => void flow.handleReleaseActiveHold()}
+            onExpired={flow.handleHoldExpired}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {flow.notice && <Alert variant={flow.notice.variant}>{flow.notice.message}</Alert>}
 
-      {flow.activeHold && (
-        <HoldBanner
-          hold={flow.activeHold.hold}
-          isReleasing={flow.isReleasingHold}
-          disabled={disabled}
-          onRelease={() => void flow.handleReleaseActiveHold()}
-          onExpired={flow.handleHoldExpired}
-        />
-      )}
-
-      {showSelectionUi && (
-        <>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="space-y-5 lg:col-span-8">
           <SelectionStep
             clinic={clinic}
             selection={flow.selection}
@@ -66,28 +74,24 @@ export function SlotHoldStep({
             onSelectedSlotUnavailable={flow.handleClearSelectedSlot}
             disabled={pickerDisabled}
           />
+        </div>
 
-          {!flow.activeHold && flow.selectedSlot && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-muted/40 px-4 py-3">
-              <div className="space-y-0.5 text-sm">
-                <p className="font-medium text-text-primary">
-                  Selected: {formatClinicDateHeading(flow.selectedSlot.localDate)} ·{' '}
-                  {flow.selectedSlot.localStartTime} – {flow.selectedSlot.localEndTime}
-                </p>
-                <p className="text-xs text-text-secondary">
-                  Times shown in {clinic.timezone}. Continuing holds this slot for 10 minutes.
-                </p>
-              </div>
-              <Button
-                disabled={disabled || flow.isBusy}
-                onClick={() => void flow.handleContinueToHold()}
-              >
-                {flow.isCreatingHold ? 'Holding slot…' : 'Hold slot & continue'}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+        <div className="lg:col-span-4 lg:sticky lg:top-24">
+          <BookingSummaryCard
+            clinic={clinic}
+            selection={flow.selection}
+            selectedSlot={flow.selectedSlot}
+            activeHold={flow.activeHold?.hold ?? null}
+            isCreatingHold={flow.isCreatingHold}
+            isReleasingHold={flow.isReleasingHold}
+            disabled={disabled}
+            onHoldAndContinue={() => void flow.handleContinueToHold()}
+            onContinueToVerify={onContinueToVerify}
+            onReleaseHold={() => void flow.handleReleaseActiveHold()}
+            onHoldExpired={flow.handleHoldExpired}
+          />
+        </div>
+      </div>
     </div>
   );
 }

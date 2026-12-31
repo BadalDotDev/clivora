@@ -8,6 +8,7 @@ import type {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { DoctorServiceAssignmentForm } from '@/features/doctors/components/doctor-service-assignment-form';
 import { DoctorServiceAssignmentList } from '@/features/doctors/components/doctor-service-assignment-list';
 import { useDoctorServicesQuery } from '@/features/doctors/hooks/use-doctor-assignments-query';
@@ -42,8 +43,6 @@ export function DoctorServicesPanel({
   const [pendingRemoveServiceId, setPendingRemoveServiceId] = useState<string | null>(null);
   const [removingServiceId, setRemovingServiceId] = useState<string | null>(null);
   const [isEditorSubmitting, setIsEditorSubmitting] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const mutationInFlightRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -57,8 +56,6 @@ export function DoctorServicesPanel({
     setPendingRemoveServiceId(null);
     setRemovingServiceId(null);
     setIsEditorSubmitting(false);
-    setSuccessMessage(null);
-    setActionError(null);
     currentDoctorIdRef.current = doctor.id;
     mutationInFlightRef.current = false;
     activeRemoveIdRef.current += 1;
@@ -123,7 +120,7 @@ export function DoctorServicesPanel({
   function handleSaved(assignment: DoctorServiceAssignmentResponse, mode: 'add' | 'edit') {
     const serviceName = serviceById.get(assignment.serviceId)?.name ?? 'Service';
     setEditorMode({ type: 'closed' });
-    setSuccessMessage(
+    notify.success(
       mode === 'add'
         ? `"${serviceName}" was assigned to "${displayName}".`
         : `"${serviceName}" assignment was updated.`,
@@ -141,8 +138,6 @@ export function DoctorServicesPanel({
     mutationInFlightRef.current = true;
     setPendingRemoveServiceId(null);
     setRemovingServiceId(serviceId);
-    setSuccessMessage(null);
-    setActionError(null);
 
     const isCurrentRemove = () =>
       isMountedRef.current &&
@@ -152,11 +147,11 @@ export function DoctorServicesPanel({
     try {
       await removeMutation.mutateAsync({ doctorId: submittedDoctorId, serviceId });
       if (!isCurrentRemove()) return;
-      setSuccessMessage(`"${serviceName}" was removed from "${displayName}".`);
+      notify.success(`"${serviceName}" was removed from "${displayName}".`);
       onChanged?.();
     } catch (error) {
       if (!isCurrentRemove()) return;
-      setActionError(getDoctorErrorMessage(error));
+      notify.error(getDoctorErrorMessage(error));
     } finally {
       if (isCurrentRemove()) {
         mutationInFlightRef.current = false;
@@ -218,8 +213,6 @@ export function DoctorServicesPanel({
 
   return (
     <div className="space-y-4">
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
-      {actionError && <Alert variant="danger">{actionError}</Alert>}
       {refreshWarningMessage && (
         <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">
           <span>{refreshWarningMessage}</span>
@@ -272,8 +265,6 @@ export function DoctorServicesPanel({
                 editorMode.type === 'add'
               }
               onClick={() => {
-                setSuccessMessage(null);
-                setActionError(null);
                 setPendingRemoveServiceId(null);
                 setEditorMode({ type: 'add' });
               }}
@@ -339,14 +330,10 @@ export function DoctorServicesPanel({
           removingServiceId={removingServiceId}
           disabled={controlsDisabled}
           onEdit={(serviceId) => {
-            setSuccessMessage(null);
-            setActionError(null);
             setPendingRemoveServiceId(null);
             setEditorMode({ type: 'edit', serviceId });
           }}
           onRequestRemove={(serviceId) => {
-            setSuccessMessage(null);
-            setActionError(null);
             setEditorMode({ type: 'closed' });
             setPendingRemoveServiceId(serviceId);
           }}

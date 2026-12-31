@@ -30,6 +30,24 @@ function renderDashboard() {
   );
 }
 
+const sampleAppt = {
+  id: apptId,
+  bookingReference: '770E8400',
+  status: 'confirmed' as const,
+  paymentMode: 'pay_at_clinic' as const,
+  paymentStatus: 'due_at_clinic' as const,
+  pricePaise: 50000,
+  currency: 'INR' as const,
+  visitType: 'in_clinic' as const,
+  startsAt: '2026-06-15T05:00:00.000Z',
+  endsAt: '2026-06-15T05:30:00.000Z',
+  patient: { name: 'Asha Rao', email: 'asha@clivora.test', phone: '+91 9876543210' },
+  doctor: { id: doctorId, name: 'Dr. Asha', specialty: 'General' },
+  branch: { id: branchId, name: 'Main Branch', city: 'Bengaluru' },
+  service: { id: branchId, name: 'Consultation' },
+  refundRequired: false,
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockRequest.mockImplementation(async (path: string) => {
@@ -49,33 +67,29 @@ beforeEach(() => {
     }
     if (path.startsWith('/doctor/appointments?')) {
       return {
-        appointments: [
-          {
-            id: apptId,
-            bookingReference: '770E8400',
-            status: 'confirmed',
-            paymentMode: 'pay_at_clinic',
-            paymentStatus: 'due_at_clinic',
-            pricePaise: 50000,
-            currency: 'INR',
-            visitType: 'in_clinic',
-            startsAt: '2026-06-15T05:00:00.000Z',
-            endsAt: '2026-06-15T05:30:00.000Z',
-            patient: { name: 'Asha Rao', email: 'asha@clivora.test', phone: '+91 9876543210' },
-            doctor: { id: doctorId, name: 'Dr. Asha', specialty: 'General' },
-            branch: { id: branchId, name: 'Main Branch', city: 'Bengaluru' },
-            service: { id: branchId, name: 'Consultation' },
-            refundRequired: false,
-          },
-        ],
+        appointments: [sampleAppt],
         pagination: { page: 1, pageSize: 5, total: 1, totalPages: 1 },
         clinicTimezone: 'Asia/Kolkata',
       };
     }
-    if (path === '/doctor/branches') {
-      return { branches: [{ id: branchId, name: 'Main Branch', city: 'BLR', isActive: true }] };
+    if (path === `/doctor/appointments/${apptId}`) {
+      return {
+        appointment: {
+          ...sampleAppt,
+          doctor: { ...sampleAppt.doctor, slotMinutes: 30 },
+          branch: { ...sampleAppt.branch, address: '12 MG', phone: null },
+          service: { ...sampleAppt.service, category: null },
+          refundedPaise: 0,
+          reason: null,
+          createdAt: '2026-06-14T00:00:00.000Z',
+          updatedAt: '2026-06-14T00:00:00.000Z',
+          auditHistory: [],
+        },
+      };
     }
-    if (path === '/doctor/availability') {
+    if (path === '/doctor/branches')
+      return { branches: [{ id: branchId, name: 'Main Branch', city: 'BLR', isActive: true }] };
+    if (path === '/doctor/availability')
       return {
         rules: [
           {
@@ -89,8 +103,7 @@ beforeEach(() => {
           },
         ],
       };
-    }
-    if (path === '/doctor/time-off') {
+    if (path === '/doctor/time-off')
       return {
         clinicTimezone: 'Asia/Kolkata',
         timeOffs: [
@@ -105,8 +118,7 @@ beforeEach(() => {
           },
         ],
       };
-    }
-    if (path === '/doctor/closures') {
+    if (path === '/doctor/closures')
       return {
         clinicTimezone: 'Asia/Kolkata',
         closures: [
@@ -121,7 +133,6 @@ beforeEach(() => {
           },
         ],
       };
-    }
     throw new Error(`Unexpected request: ${path}`);
   });
 });
@@ -153,9 +164,12 @@ describe('DoctorDashboard', () => {
     expect(screen.getByRole('link', { name: 'Manage time off' }).getAttribute('href')).toBe(
       '/doctor/time-off',
     );
-    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe(
-      `/doctor/appointments?selected=${apptId}`,
-    );
+    expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View details for Asha Rao' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Appointment details' })).toBeTruthy();
+      expect(screen.getByText('Ref: 770E8400')).toBeTruthy();
+    });
   });
 
   it('shows error state with retry button when overview request fails', async () => {

@@ -1,21 +1,14 @@
 import Link from 'next/link';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { getBookingErrorMessage } from '../services/booking-errors';
 
 export const BOOKING_BACK_LINK_CLASS =
-  'inline-flex h-9 items-center justify-center rounded-md border border-border bg-surface px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'inline-flex h-9 items-center justify-center rounded-full border border-border bg-surface px-4 text-sm font-medium text-text-primary transition-colors hover:border-brand hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
 export function BookingWizardLoading() {
-  return (
-    <section
-      role="status"
-      aria-live="polite"
-      className="rounded-lg border border-border bg-surface p-6 text-sm text-text-secondary shadow-sm"
-    >
-      Loading clinic details…
-    </section>
-  );
+  return <PageLoader label="Loading clinic details…" />;
 }
 
 export function BookingWizardError({

@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppToaster, notify } from '@/components/ui/toast';
 import { DoctorAppointmentsWorkspace } from './doctor-appointments-workspace';
 
 const clinicId = '110e8400-e29b-41d4-a716-446655440000';
@@ -51,6 +52,7 @@ function renderWorkspace() {
   return render(
     <QueryClientProvider client={client}>
       <DoctorAppointmentsWorkspace />
+      <AppToaster />
     </QueryClientProvider>,
   );
 }
@@ -114,6 +116,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  notify.dismissAll();
   cleanup();
 });
 

@@ -4,6 +4,7 @@ import type { VideoJoinResponse } from '@clivora/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { usePatientVideoSession } from '../hooks/use-patient-video-session';
 import { useVideoCall } from '../hooks/use-video-call';
 import { useVideoTabGuard } from '../hooks/use-video-tab-guard';
@@ -84,10 +85,10 @@ export function PatientVideoPage({ clinicSlug }: { clinicSlug: string }) {
   }, [inCall, session.consultation?.status, leaveCall]);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-4xl space-y-5">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
-          Virtual consultation
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-text-primary">
+          Video consultation
         </h1>
         <p className="text-sm text-text-secondary">
           Join your appointment video room. Keep this tab open during your consultation.
@@ -95,7 +96,7 @@ export function PatientVideoPage({ clinicSlug }: { clinicSlug: string }) {
       </div>
 
       {(!session.initialized || session.isLoading) && (
-        <p className="text-sm text-text-secondary">Loading consultation details…</p>
+        <PageLoader compact label="Loading consultation details…" />
       )}
       {takenOverElsewhere && (
         <Alert variant="warning">This consultation was opened in another browser tab.</Alert>
@@ -153,6 +154,6 @@ export function PatientVideoPage({ clinicSlug }: { clinicSlug: string }) {
           }}
         />
       )}
-    </main>
+    </div>
   );
 }

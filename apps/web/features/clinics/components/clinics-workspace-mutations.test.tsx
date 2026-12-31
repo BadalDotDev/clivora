@@ -3,6 +3,7 @@ import type { ClinicResponse } from '@clivora/shared';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { notify } from '@/components/ui/toast';
 import { clinicKeys } from '@/features/clinics/queries/clinic-keys';
 import {
   createClinic,
@@ -41,6 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  notify.dismissAll();
   cleanup();
 });
 
@@ -80,7 +82,7 @@ describe('ClinicsWorkspace mutations', () => {
     await user.click(submitButton);
 
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe('Clinic "Riverbend Clinic" was created.');
+      expect(screen.getByText('Clinic "Riverbend Clinic" was created.')).toBeTruthy();
     });
 
     expect(createClinicMock).toHaveBeenCalledWith(mockAuthenticatedRequest, {
@@ -153,7 +155,7 @@ describe('ClinicsWorkspace mutations', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe('Clinic "Sunrise Care" was updated.');
+      expect(screen.getByText('Clinic "Sunrise Care" was updated.')).toBeTruthy();
     });
 
     expect(updateClinicMock).toHaveBeenCalledWith(mockAuthenticatedRequest, clinicA.id, {

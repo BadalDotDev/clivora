@@ -46,7 +46,7 @@ describe('BookingWizard clinic loading states', () => {
     expect(getClinicMock).toHaveBeenCalledWith(holdTestClinic.slug, expect.any(AbortSignal));
     expect(screen.getByRole('navigation', { name: 'Booking progress' })).toBeTruthy();
     expect(screen.getByRole('listitem', { current: 'step' }).textContent).toContain('Select');
-    expect(screen.getByLabelText('Branch')).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Branch' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to clinics' }).getAttribute('href')).toBe(
       '/book',
     );
@@ -93,7 +93,7 @@ describe('BookingWizard clinic loading states', () => {
       expect(screen.getByText(/Unable to refresh clinic details/i)).toBeTruthy();
     });
     expect(screen.getByText(/Unable to refresh clinic details/i).textContent).not.toContain(secret);
-    expect(screen.getByLabelText('Branch')).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Branch' })).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => {

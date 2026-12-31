@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageLoader } from '@/components/ui/page-loader';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { getAuthErrorMessage } from '@/features/auth/services/auth.service';
 import { getRoleHomePath } from '@/features/auth/utils/role-routes';
@@ -169,18 +170,15 @@ export function LoginForm() {
   }
 
   if (status === 'authenticated' && user) {
-    return (
-      <div role="status" aria-live="polite" className="space-y-2 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">Signing you in</h1>
-        <p className="text-sm text-text-secondary">Redirecting to your workspace…</p>
-      </div>
-    );
+    return <PageLoader label="Redirecting to your workspace…" />;
   }
 
   return (
     <div className="space-y-7">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">Staff sign in</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
+          Staff sign in
+        </h1>
         <p className="text-sm leading-relaxed text-text-secondary">
           Enter your work email and password to access your clinic workspace.
         </p>
@@ -282,7 +280,7 @@ export function LoginForm() {
           )}
         </div>
 
-        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full rounded-full">
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
 

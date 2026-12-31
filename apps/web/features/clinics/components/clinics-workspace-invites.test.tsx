@@ -73,9 +73,11 @@ describe('ClinicsWorkspace clinic admin invitations', () => {
     await user.click(screen.getByRole('button', { name: 'Send invitation' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe(
-        'Clinic administrator invitation sent to admin@sunrise-clinic.test for "Sunrise Health Clinic".',
-      );
+      expect(
+        screen.getByText(
+          'Clinic administrator invitation sent to admin@sunrise-clinic.test for "Sunrise Health Clinic".',
+        ),
+      ).toBeTruthy();
     });
     expect(createClinicAdminInviteMock).toHaveBeenCalledWith(mockAuthenticatedRequest, {
       clinicId: clinicA.id,

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppToaster, notify } from '@/components/ui/toast';
 import {
   getClinicSettings,
   updateClinicSettings,
@@ -65,6 +66,7 @@ function renderWorkspace() {
         }}
       >
         <ClinicSettingsWorkspace />
+        <AppToaster />
       </AuthContext.Provider>
     </QueryClientProvider>,
   );
@@ -76,7 +78,10 @@ beforeEach(() => {
   updateSettingsMock.mockResolvedValue({ clinic });
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  notify.dismissAll();
+  cleanup();
+});
 
 describe('ClinicSettingsWorkspace', () => {
   it('shows loading, error/retry, and renders read-only slug with editable form', async () => {
@@ -135,9 +140,7 @@ describe('ClinicSettingsWorkspace', () => {
         updatedAt: '2026-12-24T10:00:00.000Z',
       },
     });
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe('Clinic settings were updated.'),
-    );
+    await waitFor(() => expect(screen.getByText('Clinic settings were updated.')).toBeTruthy());
   });
 
   it('keeps saved values visible and shows a neutral warning when refresh fails', async () => {

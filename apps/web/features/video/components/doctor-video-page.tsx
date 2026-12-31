@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useVideoCall } from '../hooks/use-video-call';
 import { useVideoTabGuard } from '../hooks/use-video-tab-guard';
@@ -107,12 +108,10 @@ export function DoctorVideoPage({ appointmentId }: { appointmentId: string }) {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-text-primary">
             Video consultation
           </h1>
-          <p className="text-sm text-text-secondary">
-            Conduct your scheduled virtual appointment securely.
-          </p>
+          <p className="text-sm text-text-secondary">Conduct your scheduled virtual appointment.</p>
         </div>
         <Link
           href={`/doctor/appointments?selected=${encodeURIComponent(appointmentId)}`}
@@ -122,7 +121,7 @@ export function DoctorVideoPage({ appointmentId }: { appointmentId: string }) {
         </Link>
       </div>
 
-      {isLoading && <p className="text-sm text-text-secondary">Loading consultation details…</p>}
+      {isLoading && <PageLoader compact label="Loading consultation details…" />}
       {!isLoading && !appointment && error && (
         <div className="space-y-3">
           <Alert variant="danger">{error}</Alert>

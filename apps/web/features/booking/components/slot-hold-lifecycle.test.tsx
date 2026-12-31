@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,12 +57,11 @@ describe('SlotHoldStep countdown, expiry, and release lifecycle', () => {
     render(
       wrapWithQueryClient(<SlotHoldStep clinic={holdTestClinic} onHoldCleared={onHoldCleared} />),
     );
-    await waitFor(() => expect(screen.getByLabelText('Branch')).toBeTruthy());
-    fireEvent.change(screen.getByLabelText('Branch'), { target: { value: holdTestSlot.branchId } });
-    fireEvent.change(screen.getByLabelText('Service'), {
-      target: { value: holdTestClinic.services[0]?.id },
-    });
-    fireEvent.change(screen.getByLabelText('Visit type'), { target: { value: 'in_clinic' } });
+    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Branch' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('radio', { name: /Main Branch/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /General Consultation/i }));
+    const visitGroup = screen.getByRole('radiogroup', { name: 'Visit type' });
+    fireEvent.click(within(visitGroup).getByRole('radio', { name: /In-clinic visit/i }));
     fireEvent.click(screen.getByRole('button', { name: /Dr\. Asha/i }));
     await waitFor(() => expect(screen.getByRole('button', { name: '09:30 – 10:00' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: '09:30 – 10:00' }));

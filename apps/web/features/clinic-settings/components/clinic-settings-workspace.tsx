@@ -1,9 +1,11 @@
 'use client';
 
 import type { UpdateClinicSettingsInput } from '@clivora/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/ui/page-loader';
+import { notify } from '@/components/ui/toast';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { ClinicSettingsForm } from '@/features/clinic-settings/components/clinic-settings-form';
 import { useClinicSettingsQuery } from '@/features/clinic-settings/hooks/use-clinic-settings-query';
@@ -20,9 +22,14 @@ export function ClinicSettingsWorkspace() {
 function ClinicSettingsWorkspaceContent() {
   const settingsQuery = useClinicSettingsQuery();
   const updateMutation = useUpdateClinicSettingsMutation();
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [savedVersion, setSavedVersion] = useState(0);
   const mutationInFlightRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      notify.dismissAll();
+    };
+  }, []);
 
   const clinic = settingsQuery.data?.clinic ?? null;
   const hasLoadedData = clinic !== null;
@@ -38,11 +45,10 @@ function ClinicSettingsWorkspaceContent() {
   async function handleSubmit(input: UpdateClinicSettingsInput): Promise<void> {
     if (mutationInFlightRef.current) return;
     mutationInFlightRef.current = true;
-    setSuccessMessage(null);
     try {
       await updateMutation.mutateAsync(input);
       setSavedVersion((version) => version + 1);
-      setSuccessMessage('Clinic settings were updated.');
+      notify.success('Clinic settings were updated.');
     } finally {
       mutationInFlightRef.current = false;
     }
@@ -70,7 +76,6 @@ function ClinicSettingsWorkspaceContent() {
         )}
       </div>
 
-      {successMessage && <Alert variant="success">{successMessage}</Alert>}
       {refreshWarning && (
         <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">
           <span>{refreshWarning}</span>
@@ -86,12 +91,8 @@ function ClinicSettingsWorkspaceContent() {
       )}
 
       {settingsQuery.isLoading && (
-        <section
-          role="status"
-          aria-live="polite"
-          className="rounded-lg border border-border bg-surface px-6 py-10 text-center"
-        >
-          <p className="text-sm text-text-secondary">Loading clinic settings…</p>
+        <section className="rounded-xl border border-border bg-surface">
+          <PageLoader compact label="Loading clinic settings…" />
         </section>
       )}
 

@@ -16,6 +16,7 @@ import {
   replaceDoctorBranches,
 } from '@/features/doctors/services/doctors.service';
 import { ApiError } from '@/lib/api/api-error';
+import { AppToaster, notify } from '@/components/ui/toast';
 import { AuthContext, type AuthContextValue } from '@/providers/auth-provider';
 import { DoctorBranchesPanel } from './doctor-branches-panel';
 
@@ -138,6 +139,7 @@ function renderPanel(props: Partial<ComponentProps<typeof DoctorBranchesPanel>> 
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={authValue}>
         <DoctorBranchesPanel doctor={activeDoctor} {...props} />
+        <AppToaster />
       </AuthContext.Provider>
     </QueryClientProvider>,
   );
@@ -151,6 +153,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  notify.dismissAll();
   cleanup();
 });
 
@@ -245,9 +248,7 @@ describe('DoctorBranchesPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Save branches' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
-        'Branch assignments for "Dr. Asha Rao" were saved.',
-      ),
+      expect(screen.getByText('Branch assignments for "Dr. Asha Rao" were saved.')).toBeTruthy(),
     );
     expect(replaceDoctorBranchesMock).toHaveBeenCalledWith(
       mockAuthenticatedRequest,

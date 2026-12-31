@@ -1,6 +1,5 @@
 'use client';
 
-import { Alert } from '@/components/ui/alert';
 import { useBranchesQuery } from '@/features/branches/hooks/use-branches-query';
 import { useClinicSettingsQuery } from '@/features/clinic-settings/hooks/use-clinic-settings-query';
 import { useDoctorsQuery } from '@/features/doctors/hooks/use-doctors-query';
@@ -67,9 +66,6 @@ export function AppointmentsWorkspace() {
         error={overviewQuery.error}
       />
 
-      {state.successMessage && <Alert variant="success">{state.successMessage}</Alert>}
-      {state.actionError && <Alert variant="danger">{state.actionError}</Alert>}
-
       <AppointmentFilters
         query={state.query}
         searchDraft={state.searchDraft}
@@ -93,7 +89,7 @@ export function AppointmentsWorkspace() {
         }}
       />
 
-      <div className={state.selectedId ? 'grid grid-cols-1 gap-6 xl:grid-cols-[1fr_24rem]' : ''}>
+      <div>
         <AppointmentList
           appointments={listQuery.data?.appointments ?? []}
           timezone={listQuery.data?.clinicTimezone ?? timezone}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BookingSelectionState } from '../utils/booking-wizard.types';
@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe('SelectionStep', () => {
-  it('starts with no auto-selection and disables dependent selects until parents are chosen', () => {
+  it('starts with no auto-selection and prompts before dependent sections are ready', () => {
     render(
       <SelectionStep
         clinic={clinic}
@@ -29,13 +29,13 @@ describe('SelectionStep', () => {
       />,
     );
 
-    const branchSelect = screen.getByLabelText('Branch') as HTMLSelectElement;
-    const serviceSelect = screen.getByLabelText('Service') as HTMLSelectElement;
-    const visitSelect = screen.getByLabelText('Visit type') as HTMLSelectElement;
-    expect(branchSelect.value).toBe('');
-    expect(serviceSelect.disabled).toBe(true);
-    expect(visitSelect.disabled).toBe(true);
-    expect(screen.queryByText('Choose a doctor')).toBeNull();
+    const branchRadios = screen.getAllByRole('radio');
+    expect(branchRadios.length).toBe(2);
+    for (const radio of branchRadios) {
+      expect(radio.getAttribute('aria-checked')).toBe('false');
+    }
+    expect(screen.getByText(/Choose a branch above to view available services/i)).toBeTruthy();
+    expect(screen.getByText(/Select a branch, service, and visit type above/i)).toBeTruthy();
   });
 
   it('clears downstream selections and slot when upstream selections change', async () => {
@@ -57,14 +57,15 @@ describe('SelectionStep', () => {
       />,
     );
 
-    await userEvent.selectOptions(screen.getByLabelText('Visit type'), 'virtual');
+    const visitGroup = screen.getByRole('radiogroup', { name: 'Visit type' });
+    await userEvent.click(within(visitGroup).getByRole('radio', { name: /Video consultation/i }));
     expect(onSelectionChange).toHaveBeenLastCalledWith({
       ...fullSelection,
       visitType: 'virtual',
       doctorId: '',
     });
 
-    await userEvent.selectOptions(screen.getByLabelText('Service'), serviceFollowUp);
+    await userEvent.click(screen.getByRole('radio', { name: /Follow-up/i }));
     expect(onSelectionChange).toHaveBeenLastCalledWith({
       branchId: branchA,
       serviceId: serviceFollowUp,
@@ -72,7 +73,7 @@ describe('SelectionStep', () => {
       doctorId: '',
     });
 
-    await userEvent.selectOptions(screen.getByLabelText('Branch'), branchB);
+    await userEvent.click(screen.getByRole('radio', { name: /Empty Branch/i }));
     expect(onSelectionChange).toHaveBeenLastCalledWith({
       branchId: branchB,
       serviceId: '',

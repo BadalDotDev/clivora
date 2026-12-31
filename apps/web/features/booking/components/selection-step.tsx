@@ -2,14 +2,14 @@
 
 import type { PublicClinicDetail, VisitType } from '@clivora/shared';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/select';
 import {
   getDoctorsForSelection,
   getServicesForBranch,
-  getVisitTypeLabel,
   getVisitTypesForBranchService,
 } from '../utils/booking-selection.utils';
 import type { BookingSelectionState } from '../utils/booking-wizard.types';
+import { BookingBranchSection } from './booking-branch-section';
+import { BookingServiceSection } from './booking-service-section';
 import { DoctorOptionCard } from './doctor-option-card';
 
 export type SelectionStepProps = {
@@ -37,6 +37,7 @@ export function SelectionStep({
   const services = getServicesForBranch(clinic, selection.branchId);
   const visitTypes = getVisitTypesForBranchService(clinic, selection.branchId, selection.serviceId);
   const doctorMatches = getDoctorsForSelection(clinic, selection);
+  const hasCriteria = Boolean(selection.branchId && selection.serviceId && selection.visitType);
   const hasSelection =
     selection.branchId !== '' ||
     selection.serviceId !== '' ||
@@ -53,7 +54,7 @@ export function SelectionStep({
     onSelectionChange({ ...selection, serviceId, visitType: '', doctorId: '' });
   }
 
-  function handleVisitTypeChange(visitType: VisitType | '') {
+  function handleVisitTypeChange(visitType: VisitType) {
     onClearSelectedSlot?.();
     onSelectionChange({ ...selection, visitType, doctorId: '' });
   }
@@ -70,118 +71,64 @@ export function SelectionStep({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <label htmlFor="booking-branch" className="block text-sm font-medium text-text-primary">
-            Branch
-          </label>
-          <Select
-            id="booking-branch"
-            value={selection.branchId}
-            disabled={disabled || clinic.branches.length === 0}
-            onChange={(event) => handleBranchChange(event.target.value)}
+    <div className="space-y-5">
+      <BookingBranchSection
+        branches={clinic.branches}
+        selectedBranchId={selection.branchId}
+        disabled={disabled}
+        onSelect={handleBranchChange}
+      />
+
+      <BookingServiceSection
+        clinic={clinic}
+        branchId={selection.branchId}
+        services={services}
+        selectedServiceId={selection.serviceId}
+        visitTypes={visitTypes}
+        selectedVisitType={selection.visitType}
+        disabled={disabled}
+        onSelectService={handleServiceChange}
+        onSelectVisitType={handleVisitTypeChange}
+      />
+
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-semibold tracking-tight text-text-primary">
+            3. Choose doctor
+          </h2>
+          {hasSelection && (
+            <Button variant="ghost" size="sm" disabled={disabled} onClick={handleReset}>
+              Clear selection
+            </Button>
+          )}
+        </div>
+
+        {!hasCriteria ? (
+          <p className="rounded-xl border border-border bg-surface-muted/40 p-4 text-sm text-text-secondary">
+            Select a branch, service, and visit type above to view available doctors.
+          </p>
+        ) : doctorMatches.length === 0 ? (
+          <p
+            role="status"
+            className="rounded-xl border border-border bg-surface-muted/40 p-4 text-sm text-text-secondary"
           >
-            <option value="">Select a branch</option>
-            {clinic.branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name} — {branch.city}
-              </option>
+            No doctors match the selected branch, service, and visit type.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {doctorMatches.map(({ doctor, offer }) => (
+              <DoctorOptionCard
+                key={doctor.id}
+                doctor={doctor}
+                offer={offer}
+                isSelected={selection.doctorId === doctor.id}
+                disabled={disabled}
+                onSelect={handleDoctorSelect}
+              />
             ))}
-          </Select>
-          {clinic.branches.length === 0 && (
-            <p className="text-xs text-text-secondary">No branches are currently bookable.</p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <label htmlFor="booking-service" className="block text-sm font-medium text-text-primary">
-            Service
-          </label>
-          <Select
-            id="booking-service"
-            value={selection.serviceId}
-            disabled={disabled || !selection.branchId || services.length === 0}
-            onChange={(event) => handleServiceChange(event.target.value)}
-          >
-            <option value="">Select a service</option>
-            {services.map((service) => (
-              <option key={service.id} value={service.id}>
-                {service.name}
-              </option>
-            ))}
-          </Select>
-          {selection.branchId && services.length === 0 && (
-            <p className="text-xs text-text-secondary">No services are available at this branch.</p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="booking-visit-type"
-            className="block text-sm font-medium text-text-primary"
-          >
-            Visit type
-          </label>
-          <Select
-            id="booking-visit-type"
-            value={selection.visitType}
-            disabled={disabled || !selection.serviceId || visitTypes.length === 0}
-            onChange={(event) => {
-              const nextVisitType = visitTypes.find((type) => type === event.target.value) ?? '';
-              handleVisitTypeChange(nextVisitType);
-            }}
-          >
-            <option value="">Select visit type</option>
-            {visitTypes.map((type) => (
-              <option key={type} value={type}>
-                {getVisitTypeLabel(type)}
-              </option>
-            ))}
-          </Select>
-          {selection.serviceId && visitTypes.length === 0 && (
-            <p className="text-xs text-text-secondary">
-              No visit types are available for this selection.
-            </p>
-          )}
-        </div>
-      </div>
-
-      {hasSelection && (
-        <div className="flex justify-end">
-          <Button variant="ghost" size="sm" disabled={disabled} onClick={handleReset}>
-            Clear selection
-          </Button>
-        </div>
-      )}
-
-      {selection.branchId && selection.serviceId && selection.visitType && (
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-text-primary">Choose a doctor</legend>
-
-          {doctorMatches.length === 0 ? (
-            <p
-              role="status"
-              className="rounded-lg border border-border bg-surface-muted/50 p-4 text-sm text-text-secondary"
-            >
-              No doctors match the selected branch, service, and visit type.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {doctorMatches.map(({ doctor, offer }) => (
-                <DoctorOptionCard
-                  key={doctor.id}
-                  doctor={doctor}
-                  offer={offer}
-                  isSelected={selection.doctorId === doctor.id}
-                  disabled={disabled}
-                  onSelect={handleDoctorSelect}
-                />
-              ))}
-            </div>
-          )}
-        </fieldset>
-      )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
