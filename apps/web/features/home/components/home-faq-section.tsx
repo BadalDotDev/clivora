@@ -52,6 +52,22 @@ const PATIENT_FAQS: readonly FaqItem[] = [
     ),
   },
   {
+    id: 'rx',
+    question: 'Where can I find my digital prescription (Rx) and past visits?',
+    answer: (
+      <>
+        Once your doctor completes the appointment and publishes a prescription, open your booking
+        in{' '}
+        <Link href="/manage" className="font-medium text-brand underline underline-offset-2">
+          Manage booking
+        </Link>{' '}
+        to read wrap-up notes, download your prescription PDF, leave feedback, or rebook a
+        follow-up. You can also look up your clinic visit history there using a 6-digit email
+        verification code.
+      </>
+    ),
+  },
+  {
     id: 'manage',
     question: 'Can I reschedule or cancel my appointment later?',
     answer: (
@@ -78,7 +94,7 @@ export function HomeFaqSection() {
   const [openId, setOpenId] = useState<string | null>(PATIENT_FAQS[0]?.id ?? null);
 
   return (
-    <section id="faqs" className="border-t border-border bg-surface py-16 md:py-20">
+    <section id="faqs" className="border-t border-border bg-background py-16 md:py-20">
       <div className="mx-auto max-w-4xl px-5 md:px-8">
         <div className="mb-10 space-y-2 text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-brand">Patient FAQs</p>
@@ -86,11 +102,12 @@ export function HomeFaqSection() {
             Common questions before you book.
           </h2>
           <p className="mx-auto max-w-xl text-sm leading-relaxed text-text-secondary sm:text-base">
-            Quick answers on guest booking, slot holds, video consultations, and managing visits.
+            Quick answers on guest booking, slot holds, video consultations, digital prescriptions,
+            and managing visits.
           </p>
         </div>
 
-        <div className="divide-y divide-border rounded-2xl border border-border bg-background">
+        <div className="divide-y divide-border rounded-2xl border border-border bg-surface">
           {PATIENT_FAQS.map((faq) => {
             const isOpen = openId === faq.id;
             const panelId = `faq-panel-${faq.id}`;
