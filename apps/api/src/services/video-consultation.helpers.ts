@@ -9,6 +9,7 @@ import {
   type VideoSessionSummary,
 } from '@clivora/shared';
 import type { Prisma } from '../../generated/prisma/client';
+import { formatBookingReference } from './booking-reference';
 
 const MS_PER_MINUTE = 60_000;
 const HEX_8_REGEX = /^[A-F0-9]{8}$/;
@@ -92,7 +93,7 @@ export function serializeSessionSummary(
 
 export function serializeAppointmentSummary(appt: VideoApptRow): VideoAppointmentSummary {
   return {
-    bookingReference: appt.id.slice(0, 8).toUpperCase(),
+    bookingReference: formatBookingReference(appt.id),
     startsAt: appt.startsAt.toISOString(),
     endsAt: appt.endsAt.toISOString(),
     clinicName: appt.clinic.name,

@@ -19,6 +19,7 @@ export const bookingTestClinicSummary = {
   timezone: 'Asia/Kolkata',
   paymentMode: 'pay_at_clinic' as const,
   isDemo: true,
+  cities: ['Mumbai'],
   branchCount: 1,
   doctorCount: 1,
   serviceCount: 1,

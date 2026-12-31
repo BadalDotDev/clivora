@@ -111,12 +111,40 @@ describe('createPublicCatalogService', () => {
         timezone: 'Asia/Kolkata',
         paymentMode: 'online_test',
         isDemo: true,
+        cities: ['BLR'],
         branchCount: 1,
         doctorCount: 1,
         serviceCount: 1,
       },
     ]);
     expect(clinics[0]).not.toHaveProperty('id');
+  });
+
+  it('filters clinics by search text and city via searchPublicClinics', async () => {
+    m.clinicFindMany.mockResolvedValueOnce([
+      {
+        ...clinicRow,
+        name: 'Harborview Clinic',
+        slug: 'harborview-clinic',
+        branches: [{ ...activeBranches[0], city: 'Mumbai' }],
+        services: [activeServices[0]],
+        doctors: [bookableDoctor],
+      },
+      {
+        ...clinicRow,
+        name: 'Alder Medical',
+        slug: 'alder-medical',
+        branches: [{ ...activeBranches[0], city: 'Bengaluru' }],
+        services: [activeServices[0]],
+        doctors: [bookableDoctor],
+      },
+    ]);
+
+    const service = createPublicCatalogService({ prisma });
+    const filtered = await service.searchPublicClinics({ search: 'harbor', city: 'mumbai' });
+
+    expect(filtered.cities).toEqual(['Bengaluru', 'Mumbai']);
+    expect(filtered.clinics.map((c) => c.slug)).toEqual(['harborview-clinic']);
   });
 
   it('filters clinic details to referenced branches/services and excludes unbookable doctors', async () => {

@@ -59,6 +59,10 @@ const config: NextConfig = {
         headers: noReferrerHeaders,
       },
       {
+        source: '/manage',
+        headers: noReferrerHeaders,
+      },
+      {
         source: '/consult/:clinicSlug',
         headers: videoHeaders,
       },

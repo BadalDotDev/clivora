@@ -50,7 +50,7 @@ function createTestClient() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  listClinicsMock.mockResolvedValue({ clinics: [bookingTestClinicSummary] });
+  listClinicsMock.mockResolvedValue({ clinics: [bookingTestClinicSummary], cities: ['Mumbai'] });
   getClinicMock.mockResolvedValue({ clinic: bookingTestClinicDetail });
   listSlotsMock.mockResolvedValue(bookingTestSlotsResponse);
 });
@@ -89,7 +89,10 @@ describe('public booking query hooks (no AuthProvider)', () => {
 
     const clinics = renderHook(() => usePublicClinicsQuery(), { wrapper });
     await waitFor(() => expect(clinics.result.current.isSuccess).toBe(true));
-    expect(clinics.result.current.data).toEqual({ clinics: [bookingTestClinicSummary] });
+    expect(clinics.result.current.data).toEqual({
+      clinics: [bookingTestClinicSummary],
+      cities: ['Mumbai'],
+    });
     expect(listClinicsMock).toHaveBeenCalledWith(expect.any(AbortSignal));
 
     const detail = renderHook(() => usePublicClinicQuery('  Sunrise-Health  '), { wrapper });

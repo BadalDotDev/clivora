@@ -24,6 +24,10 @@ function makePrismaMock() {
       findMany: vi.fn().mockResolvedValue([{ id: 'otp-1' }]),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    historyOtp: {
+      findMany: vi.fn().mockResolvedValue([{ id: 'hotp-1' }]),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
     passwordResetToken: {
       findMany: vi.fn().mockResolvedValue([{ id: 'rst-1' }]),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -61,6 +65,7 @@ describe('createMaintenanceCleanupService', () => {
     expect(first).toEqual({
       expiredHolds: 1,
       deletedOtps: 1,
+      deletedHistoryOtps: 1,
       deletedResetTokens: 1,
       deletedInvites: 1,
       deletedWebhookEvents: 1,
@@ -97,6 +102,7 @@ describe('createMaintenanceCleanupService', () => {
     expect(second).toEqual({
       expiredHolds: 0,
       deletedOtps: 0,
+      deletedHistoryOtps: 0,
       deletedResetTokens: 0,
       deletedInvites: 0,
       deletedWebhookEvents: 0,

@@ -1,42 +1,48 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { PageLoader } from '@/components/ui/page-loader';
 import { usePublicClinicsQuery } from '../hooks/use-public-booking-queries';
 import { getBookingErrorMessage } from '../services/booking-errors';
 import { ClinicDirectoryCard } from './clinic-directory-card';
-
-type PaymentFilter = 'all' | 'pay_at_clinic' | 'online_test';
-
-const FILTERS: ReadonlyArray<readonly [PaymentFilter, string]> = [
-  ['all', 'All'],
-  ['pay_at_clinic', 'Pay at clinic'],
-  ['online_test', 'Online (test)'],
-];
+import { ClinicDirectoryFilters, type ClinicPaymentFilter } from './clinic-directory-filters';
 
 export function ClinicDirectory() {
-  const clinicsQuery = usePublicClinicsQuery();
   const [search, setSearch] = useState('');
-  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('all');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState<ClinicPaymentFilter>('all');
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(id);
+  }, [search]);
+
+  const clinicsQuery = usePublicClinicsQuery(
+    debouncedSearch || cityFilter ? { search: debouncedSearch, city: cityFilter } : undefined,
+  );
   const hasLoaded = clinicsQuery.data !== undefined;
   const clinics = clinicsQuery.data?.clinics ?? [];
-  const isRefreshing = clinicsQuery.isFetching;
+  const [knownCities, setKnownCities] = useState<string[]>([]);
 
-  const filteredClinics = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return clinics.filter((clinic) => {
-      if (paymentFilter !== 'all' && clinic.paymentMode !== paymentFilter) return false;
-      if (!query) return true;
-      return (
-        clinic.name.toLowerCase().includes(query) ||
-        clinic.slug.toLowerCase().includes(query) ||
-        clinic.timezone.toLowerCase().includes(query)
-      );
-    });
-  }, [clinics, search, paymentFilter]);
+  useEffect(() => {
+    const incoming = clinicsQuery.data?.cities;
+    if (incoming && incoming.length > 0) setKnownCities(incoming);
+  }, [clinicsQuery.data?.cities]);
+
+  const availableCities = knownCities.length > 0 ? knownCities : (clinicsQuery.data?.cities ?? []);
+  const isRefreshing = clinicsQuery.isFetching;
+  const hasActiveQuery = Boolean(search.trim() || cityFilter || paymentFilter !== 'all');
+
+  const filteredClinics = useMemo(
+    () =>
+      paymentFilter === 'all'
+        ? clinics
+        : clinics.filter((clinic) => clinic.paymentMode === paymentFilter),
+    [clinics, paymentFilter],
+  );
 
   return (
     <div className="space-y-6">
@@ -53,33 +59,16 @@ export function ClinicDirectory() {
         </p>
       </header>
 
-      {hasLoaded && clinics.length > 1 && (
-        <div className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search clinic name or timezone"
-            aria-label="Search clinics"
-            className="sm:max-w-xs"
-          />
-          <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-border bg-surface p-1">
-            {FILTERS.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setPaymentFilter(value)}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  paymentFilter === value
-                    ? 'bg-brand text-brand-foreground'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+      {hasLoaded && (clinics.length > 0 || hasActiveQuery) && (
+        <ClinicDirectoryFilters
+          search={search}
+          cityFilter={cityFilter}
+          paymentFilter={paymentFilter}
+          availableCities={availableCities}
+          onSearchChange={setSearch}
+          onCityChange={setCityFilter}
+          onPaymentChange={setPaymentFilter}
+        />
       )}
 
       {clinicsQuery.isPending && <PageLoader label="Loading available clinics…" />}
@@ -115,7 +104,7 @@ export function ClinicDirectory() {
         </Alert>
       )}
 
-      {hasLoaded && clinics.length === 0 && (
+      {hasLoaded && clinics.length === 0 && !hasActiveQuery && (
         <div
           role="status"
           className="rounded-xl border border-border bg-surface p-8 text-center shadow-sm"
@@ -138,7 +127,7 @@ export function ClinicDirectory() {
         </div>
       )}
 
-      {hasLoaded && clinics.length > 0 && filteredClinics.length === 0 && (
+      {hasLoaded && hasActiveQuery && filteredClinics.length === 0 && (
         <div
           role="status"
           className="rounded-xl border border-border bg-surface p-6 text-center shadow-sm"
@@ -150,6 +139,8 @@ export function ClinicDirectory() {
             className="mt-3 rounded-full"
             onClick={() => {
               setSearch('');
+              setDebouncedSearch('');
+              setCityFilter('');
               setPaymentFilter('all');
             }}
           >

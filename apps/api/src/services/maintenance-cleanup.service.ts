@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../../generated/prisma/client';
+import { cleanupExpiredHistoryOtps } from './maintenance-history-otp-cleanup';
 import { cleanupStaleVideoConsultations } from './maintenance-video-cleanup';
 
 const DEFAULT_BATCH_SIZE = 200;
@@ -9,6 +10,7 @@ const WEBHOOK_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export type MaintenanceCleanupCounts = {
   expiredHolds: number;
   deletedOtps: number;
+  deletedHistoryOtps: number;
   deletedResetTokens: number;
   deletedInvites: number;
   deletedWebhookEvents: number;
@@ -140,6 +142,7 @@ export function createMaintenanceCleanupService({
               })
             ).count;
 
+      const deletedHistoryOtps = await cleanupExpiredHistoryOtps(prisma, artifactCutoff, limit);
       const endedStaleConsultations = await cleanupStaleVideoConsultations(
         prisma,
         currentTime,
@@ -148,6 +151,7 @@ export function createMaintenanceCleanupService({
       const counts: MaintenanceCleanupCounts = {
         expiredHolds,
         deletedOtps,
+        deletedHistoryOtps,
         deletedResetTokens,
         deletedInvites,
         deletedWebhookEvents,

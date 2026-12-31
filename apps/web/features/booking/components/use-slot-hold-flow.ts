@@ -6,10 +6,17 @@ import {
   useCreatePublicHoldMutation,
   useReleasePublicHoldMutation,
 } from '../hooks/use-booking-mutations';
+import {
+  resolveInitialBookingSelection,
+  type InitialBookingSelection,
+} from '../utils/booking-selection.utils';
 import type { ActiveBookingHold, BookingSelectionState } from '../utils/booking-wizard.types';
 import {
   buildCreateHoldErrorNotice,
   buildCreateHoldInput,
+  canStartHoldCreation,
+  EMPTY_BOOKING_SELECTION,
+  EXPIRED_HOLD_NOTICE,
   runReleaseHold,
   type HoldClearReason,
   type SlotHoldNotice,
@@ -20,20 +27,21 @@ export type { HoldClearReason, SlotHoldNotice };
 
 type UseSlotHoldFlowParams = {
   clinic: PublicClinicDetail;
+  initialSelection?: InitialBookingSelection;
   onHoldCreated?: (activeHold: ActiveBookingHold) => void;
   onHoldCleared?: (reason: HoldClearReason) => void;
 };
 
-const EMPTY_SELECTION: BookingSelectionState = {
-  branchId: '',
-  serviceId: '',
-  visitType: '',
-  doctorId: '',
-};
-
-export function useSlotHoldFlow({ clinic, onHoldCreated, onHoldCleared }: UseSlotHoldFlowParams) {
+export function useSlotHoldFlow({
+  clinic,
+  initialSelection,
+  onHoldCreated,
+  onHoldCleared,
+}: UseSlotHoldFlowParams) {
   const normalizedSlug = clinic.slug.trim().toLowerCase();
-  const [selection, setSelection] = useState<BookingSelectionState>(EMPTY_SELECTION);
+  const [selection, setSelection] = useState<BookingSelectionState>(() =>
+    resolveInitialBookingSelection(clinic, initialSelection),
+  );
   const [selectedSlot, setSelectedSlot] = useState<PublicSlotResponse | null>(null);
   const [activeHold, setActiveHold] = useState<ActiveBookingHold | null>(null);
   const [notice, setNotice] = useState<SlotHoldNotice | null>(null);
@@ -77,7 +85,7 @@ export function useSlotHoldFlow({ clinic, onHoldCreated, onHoldCleared }: UseSlo
     const previousSlug = prevSlugRef.current;
     prevSlugRef.current = normalizedSlug;
     epochRef.current += 1;
-    setSelection(EMPTY_SELECTION);
+    setSelection(EMPTY_BOOKING_SELECTION);
     setSelectedSlot(null);
     setNotice(null);
     if (activeHoldRef.current) {
@@ -113,24 +121,20 @@ export function useSlotHoldFlow({ clinic, onHoldCreated, onHoldCleared }: UseSlo
 
   const handleContinueToHold = useCallback(async () => {
     const input = buildCreateHoldInput(normalizedSlug, selection, selectedSlot);
-    if (
-      !input ||
-      activeHold ||
-      isCreatingRef.current ||
-      createHold.isPending ||
-      releaseHold.isPending
-    ) {
-      return;
-    }
+    const guard = {
+      input,
+      hasActiveHold: activeHold !== null,
+      isCreating: isCreatingRef.current || createHold.isPending,
+      isReleasing: releaseHold.isPending,
+    };
+    if (!canStartHoldCreation(guard)) return;
     isCreatingRef.current = true;
     const requestEpoch = epochRef.current;
     setNotice(null);
     try {
-      const created = await createHold.mutateAsync(input);
-      if (epochRef.current !== requestEpoch) {
-        releaseSilently(created, input.clinicSlug);
-        return;
-      }
+      const created = await createHold.mutateAsync(guard.input);
+      if (epochRef.current !== requestEpoch)
+        return void releaseSilently(created, guard.input.clinicSlug);
       activeHoldRef.current = created;
       setActiveHold(created);
       onHoldCreated?.(created);
@@ -170,11 +174,8 @@ export function useSlotHoldFlow({ clinic, onHoldCreated, onHoldCleared }: UseSlo
 
   const handleHoldExpired = useCallback(
     (expiredHoldId: string) => {
-      if (!activeHoldRef.current || activeHoldRef.current.hold.id !== expiredHoldId) return;
-      clearHold('expired', {
-        variant: 'warning',
-        message: 'Your temporary hold has expired. Please select a new time slot to continue.',
-      });
+      if (activeHoldRef.current?.hold.id !== expiredHoldId) return;
+      clearHold('expired', EXPIRED_HOLD_NOTICE);
     },
     [clearHold],
   );

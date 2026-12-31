@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PageLoader } from '@/components/ui/page-loader';
+import { DoctorPostConsultationPanel } from '@/features/doctor-workspace/components/doctor-post-consultation-panel';
 import { getAppointmentErrorMessage } from '../services/appointment-errors';
 import {
   formatAppointmentDateTime,
@@ -28,6 +29,7 @@ type AppointmentDetailPanelProps = {
   isBusy: boolean;
   allowCancel?: boolean;
   showVideoLink?: boolean;
+  showPostConsultation?: boolean;
   onClose: () => void;
   onComplete: () => void;
   onNoShow: () => void;
@@ -43,6 +45,7 @@ export function AppointmentDetailPanel({
   isBusy,
   allowCancel = true,
   showVideoLink = false,
+  showPostConsultation = false,
   onClose,
   onComplete,
   onNoShow,
@@ -134,6 +137,15 @@ export function AppointmentDetailPanel({
               onNoShow={onNoShow}
               onCancel={onCancel}
             />
+
+            {showPostConsultation &&
+              (appointment.status === 'confirmed' || appointment.status === 'completed') && (
+                <DoctorPostConsultationPanel
+                  key={appointment.id}
+                  appointmentId={appointment.id}
+                  bookingReference={appointment.bookingReference}
+                />
+              )}
 
             <div className="space-y-2 border-t border-border pt-4">
               <h3 className="text-sm font-semibold text-text-primary">Activity history</h3>

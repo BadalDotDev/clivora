@@ -1,5 +1,6 @@
 import {
   publicClinicDetailResponseSchema,
+  publicClinicListQuerySchema,
   publicClinicListResponseSchema,
   publicClinicSlugParamSchema,
 } from '@clivora/shared';
@@ -18,10 +19,17 @@ export function createPublicCatalogRouter(publicCatalogService: PublicCatalogSer
   router.get(
     '/clinics',
     catalogRateLimiter,
-    async (_req: Request, res: Response, next: NextFunction) => {
+    async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const clinics = await publicCatalogService.listPublicClinics();
-        return res.status(200).json(publicClinicListResponseSchema.parse({ clinics }));
+        const parsedQuery = publicClinicListQuerySchema.safeParse(req.query);
+        if (!parsedQuery.success) {
+          return res.status(400).json({
+            error: 'validation_error',
+            details: formatScheduleValidationDetails(parsedQuery.error),
+          });
+        }
+        const result = await publicCatalogService.searchPublicClinics(parsedQuery.data);
+        return res.status(200).json(publicClinicListResponseSchema.parse(result));
       } catch (error) {
         next(error);
       }

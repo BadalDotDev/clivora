@@ -1,6 +1,11 @@
 'use client';
 
-import type { ManagedBookingDetails, RescheduleSlot } from '@clivora/shared';
+import type {
+  AppointmentFeedbackView,
+  ManagedBookingDetails,
+  ManagedPostConsultationResponse,
+  RescheduleSlot,
+} from '@clivora/shared';
 import { useCallback, useState, type FormEvent } from 'react';
 import { notify } from '@/components/ui/toast';
 import { ApiError } from '@/lib/api/api-error';
@@ -11,11 +16,17 @@ import {
   rescheduleManagedBooking,
 } from '../services/booking-manage.service';
 import { getManageBookingErrorMessage } from '../services/booking-manage-errors';
+import { getManagedPostConsultation } from '../services/post-consultation-manage.service';
 
 export function useManageBooking() {
   const [clinicSlug, setClinicSlug] = useState('');
   const [manageToken, setManageToken] = useState('');
   const [appointment, setAppointment] = useState<ManagedBookingDetails | null>(null);
+  const [postConsultation, setPostConsultation] = useState<ManagedPostConsultationResponse | null>(
+    null,
+  );
+  const [isLoadingPostConsultation, setIsLoadingPostConsultation] = useState(false);
+  const [postConsultationError, setPostConsultationError] = useState<string | null>(null);
   const [slots, setSlots] = useState<RescheduleSlot[]>([]);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
@@ -38,10 +49,26 @@ export function useManageBooking() {
     }
   }, []);
 
+  const loadPostConsultation = useCallback(async (slug: string, token: string) => {
+    setIsLoadingPostConsultation(true);
+    setPostConsultationError(null);
+    try {
+      setPostConsultation(
+        await getManagedPostConsultation({ clinicSlug: slug, manageToken: token }),
+      );
+    } catch (error) {
+      setPostConsultation(null);
+      setPostConsultationError(getManageBookingErrorMessage(error));
+    } finally {
+      setIsLoadingPostConsultation(false);
+    }
+  }, []);
+
   const refreshAppointment = useCallback(
     async (slug: string, token: string) => {
       const res = await lookupManagedBooking({ clinicSlug: slug, manageToken: token });
       setAppointment(res.appointment);
+      void loadPostConsultation(slug, token);
       if (res.appointment.status === 'confirmed') {
         void loadSlots(slug, token);
       } else {
@@ -49,8 +76,16 @@ export function useManageBooking() {
         setSlotsError(null);
       }
     },
-    [loadSlots],
+    [loadPostConsultation, loadSlots],
   );
+
+  const handleFeedbackSubmitted = useCallback((feedback: AppointmentFeedbackView) => {
+    setPostConsultation((prev) =>
+      prev
+        ? { ...prev, feedback }
+        : { consultationNote: null, prescription: null, feedback, followUp: null },
+    );
+  }, []);
 
   async function handleLookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,7 +95,6 @@ export function useManageBooking() {
       setLookupError('Enter both your clinic identifier and management token.');
       return;
     }
-
     setIsLookingUp(true);
     setLookupError(null);
     setSlots([]);
@@ -70,6 +104,8 @@ export function useManageBooking() {
       setClinicSlug(slug);
     } catch (error) {
       setAppointment(null);
+      setPostConsultation(null);
+      setPostConsultationError(null);
       setLookupError(getManageBookingErrorMessage(error));
     } finally {
       setIsLookingUp(false);
@@ -135,6 +171,9 @@ export function useManageBooking() {
     manageToken,
     setManageToken,
     appointment,
+    postConsultation,
+    isLoadingPostConsultation,
+    postConsultationError,
     slots,
     isLookingUp,
     isLoadingSlots,
@@ -143,6 +182,8 @@ export function useManageBooking() {
     lookupError,
     slotsError,
     loadSlots,
+    retryPostConsultation: loadPostConsultation,
+    handleFeedbackSubmitted,
     handleLookup,
     handleReschedule,
     handleCancel,

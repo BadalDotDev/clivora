@@ -11,6 +11,12 @@ const MANAGE_ERROR_MESSAGES: Record<string, string> = {
   reschedule_window_closed: 'The rescheduling window for this appointment has closed.',
   reschedule_conflict: 'This appointment changed since you opened it. Details have been refreshed.',
   slot_unavailable: 'That time slot is no longer available. Please pick another slot.',
+  feedback_already_submitted: 'Feedback has already been submitted for this appointment.',
+  feedback_not_allowed: 'Feedback can only be submitted after an appointment is completed.',
+  invalid_or_expired_otp:
+    'That verification code is invalid or expired. Please request a new code.',
+  prescription_not_found: 'No published prescription is available for this appointment yet.',
+  pdf_download_failed: 'Could not download the prescription PDF. Please try again.',
   too_many_requests: 'Too many requests. Please wait a few minutes and try again.',
 };
 
@@ -18,6 +24,9 @@ export function getManageBookingErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     const mapped = MANAGE_ERROR_MESSAGES[error.code];
     if (mapped) return mapped;
+    if (error.status === 429) {
+      return 'Too many requests. Please wait a few minutes and try again.';
+    }
     if (error.status >= 500) {
       return 'The server is temporarily unavailable. Please try again in a moment.';
     }

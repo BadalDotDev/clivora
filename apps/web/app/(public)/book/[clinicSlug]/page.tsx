@@ -10,10 +10,20 @@ export const metadata: Metadata = {
 
 type ClinicBookingPageProps = {
   params: Promise<{ clinicSlug: string }>;
+  searchParams: Promise<{
+    branch?: string | string[];
+    service?: string | string[];
+    visitType?: string | string[];
+    doctor?: string | string[];
+  }>;
 };
 
-export default async function ClinicBookingPage({ params }: ClinicBookingPageProps) {
-  const { clinicSlug } = await params;
+function firstQueryValue(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+export default async function ClinicBookingPage({ params, searchParams }: ClinicBookingPageProps) {
+  const [{ clinicSlug }, query] = await Promise.all([params, searchParams]);
   const parsed = clinicSlugSchema.safeParse(clinicSlug);
 
   if (!parsed.success) {
@@ -35,5 +45,19 @@ export default async function ClinicBookingPage({ params }: ClinicBookingPagePro
     );
   }
 
-  return <BookingWizard clinicSlug={parsed.data} />;
+  const rawVisitType = firstQueryValue(query.visitType);
+  const visitType =
+    rawVisitType === 'in_clinic' || rawVisitType === 'virtual' ? rawVisitType : undefined;
+
+  return (
+    <BookingWizard
+      clinicSlug={parsed.data}
+      initialSelection={{
+        branchId: firstQueryValue(query.branch),
+        serviceId: firstQueryValue(query.service),
+        visitType,
+        doctorId: firstQueryValue(query.doctor),
+      }}
+    />
+  );
 }

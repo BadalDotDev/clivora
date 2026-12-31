@@ -1,7 +1,15 @@
-import type { PublicClinicDetail, PublicClinicSummary } from '@clivora/shared';
+import type {
+  PublicClinicDetail,
+  PublicClinicListQuery,
+  PublicClinicListResponse,
+  PublicClinicSummary,
+} from '@clivora/shared';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client';
-import { filterBookableClinicData } from './public-catalog.helpers';
+import { buildFilteredClinicList, filterBookableClinicData } from './public-catalog.helpers';
+import { BOOKABLE_DOCTOR_WHERE, buildPublicClinicWhere } from './public-catalog.query';
 import { PublicResourceNotFoundError } from './slot-hold.serialization';
+
+const PUBLIC_CLINIC_LIMIT = 100;
 
 type PublicCatalogServiceDependencies = {
   prisma: PrismaClient;
@@ -53,25 +61,20 @@ const CANDIDATE_DOCTOR_SELECT = {
   },
 } satisfies Prisma.DoctorSelect;
 
-const BOOKABLE_DOCTOR_WHERE = {
-  isActive: true,
-  user: { isActive: true },
-  doctorBranches: { some: { branch: { isActive: true } } },
-  doctorServices: { some: { service: { isActive: true } } },
-  availabilityRules: { some: { branch: { isActive: true } } },
-} satisfies Prisma.DoctorWhereInput;
-
 /**
- * Public read-only clinic catalog.
- * Clinic has no `isActive` column in the current schema; discoverability and counts
- * reflect only genuinely bookable doctors, their active branches, and compatible services.
+ * Public read-only clinic catalog with database-level search and city filtering.
+ * Filtering runs before the result limit so matching clinics beyond the first 100
+ * are never silently skipped, and `truncated: true` is returned when >100 match.
  */
 export function createPublicCatalogService({ prisma }: PublicCatalogServiceDependencies) {
   return {
-    async listPublicClinics(): Promise<PublicClinicSummary[]> {
+    async searchPublicClinics(
+      query: PublicClinicListQuery = {},
+    ): Promise<PublicClinicListResponse> {
       const clinics = await prisma.clinic.findMany({
-        where: { doctors: { some: BOOKABLE_DOCTOR_WHERE } },
+        where: buildPublicClinicWhere(query),
         orderBy: [{ name: 'asc' }, { slug: 'asc' }],
+        take: PUBLIC_CLINIC_LIMIT + 1,
         select: {
           name: true,
           slug: true,
@@ -84,28 +87,24 @@ export function createPublicCatalogService({ prisma }: PublicCatalogServiceDepen
         },
       });
 
-      const summaries: PublicClinicSummary[] = [];
-      for (const clinic of clinics) {
-        const bookable = filterBookableClinicData({
-          branches: clinic.branches,
-          services: clinic.services,
-          doctors: clinic.doctors,
-        });
-        if (bookable.doctors.length === 0) continue;
+      const truncated = clinics.length > PUBLIC_CLINIC_LIMIT;
+      const sliced = truncated ? clinics.slice(0, PUBLIC_CLINIC_LIMIT) : clinics;
+      const result = buildFilteredClinicList(sliced, query);
+      if (!truncated) return result;
 
-        summaries.push({
-          name: clinic.name,
-          slug: clinic.slug,
-          timezone: clinic.timezone,
-          paymentMode: clinic.paymentMode,
-          isDemo: clinic.isDemo,
-          branchCount: bookable.branches.length,
-          doctorCount: bookable.doctors.length,
-          serviceCount: bookable.services.length,
-        });
-      }
+      const cityRows = await prisma.branch.findMany({
+        where: { isActive: true, clinic: { doctors: { some: BOOKABLE_DOCTOR_WHERE } } },
+        distinct: ['city'],
+        select: { city: true },
+      });
+      const allCities = Array.from(
+        new Set([...result.cities, ...cityRows.map((row) => row.city.trim()).filter(Boolean)]),
+      ).sort((a, b) => a.localeCompare(b));
+      return { ...result, cities: allCities, truncated: true };
+    },
 
-      return summaries;
+    async listPublicClinics(): Promise<PublicClinicSummary[]> {
+      return (await this.searchPublicClinics()).clinics;
     },
 
     async getPublicClinicBySlug(slug: string): Promise<PublicClinicDetail> {
@@ -122,9 +121,7 @@ export function createPublicCatalogService({ prisma }: PublicCatalogServiceDepen
           isDemo: true,
         },
       });
-      if (!clinic) {
-        throw new PublicResourceNotFoundError('Clinic not found.');
-      }
+      if (!clinic) throw new PublicResourceNotFoundError('Clinic not found.');
 
       const [branches, services, doctors] = await Promise.all([
         prisma.branch.findMany({
@@ -145,7 +142,6 @@ export function createPublicCatalogService({ prisma }: PublicCatalogServiceDepen
       ]);
 
       const bookable = filterBookableClinicData({ branches, services, doctors });
-
       return {
         name: clinic.name,
         slug: clinic.slug,

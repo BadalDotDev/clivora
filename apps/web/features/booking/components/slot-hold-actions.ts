@@ -8,6 +8,18 @@ import type { ReleasePublicHoldVariables } from '../hooks/use-booking-mutations'
 import { getBookingErrorMessage } from '../services/booking-errors';
 import type { ActiveBookingHold, BookingSelectionState } from '../utils/booking-wizard.types';
 
+export const EMPTY_BOOKING_SELECTION: BookingSelectionState = {
+  branchId: '',
+  serviceId: '',
+  visitType: '',
+  doctorId: '',
+};
+
+export const EXPIRED_HOLD_NOTICE: SlotHoldNotice = {
+  variant: 'warning',
+  message: 'Your temporary hold has expired. Please select a new time slot to continue.',
+};
+
 export type HoldClearReason = 'released' | 'expired' | 'criteria_changed';
 
 export type SlotHoldNotice = {
@@ -97,4 +109,20 @@ export function buildCreateHoldInput(
     visitType: selection.visitType,
     startsAt: selectedSlot.startsAt,
   };
+}
+
+export function canStartHoldCreation(params: {
+  input: CreatePublicHoldInput | null;
+  hasActiveHold: boolean;
+  isCreating: boolean;
+  isReleasing: boolean;
+}): params is {
+  input: CreatePublicHoldInput;
+  hasActiveHold: false;
+  isCreating: false;
+  isReleasing: false;
+} {
+  return (
+    Boolean(params.input) && !params.hasActiveHold && !params.isCreating && !params.isReleasing
+  );
 }

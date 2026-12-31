@@ -1,4 +1,13 @@
-import type { PublicBranch, PublicDoctor, PublicService, VisitType } from '@clivora/shared';
+import type {
+  PaymentMode,
+  PublicBranch,
+  PublicClinicListQuery,
+  PublicClinicListResponse,
+  PublicClinicSummary,
+  PublicDoctor,
+  PublicService,
+  VisitType,
+} from '@clivora/shared';
 
 export type CatalogDoctorCandidate = {
   id: string;
@@ -88,5 +97,67 @@ export function filterBookableClinicData(input: {
     branches: input.branches.filter((branch) => referencedBranchIds.has(branch.id)),
     services: input.services.filter((service) => referencedServiceIds.has(service.id)),
     doctors: bookableDoctors,
+  };
+}
+
+export type PublicClinicSummarySource = {
+  name: string;
+  slug: string;
+  timezone: string;
+  paymentMode: PaymentMode;
+  isDemo: boolean;
+  branches: PublicBranch[];
+  services: PublicService[];
+  doctors: CatalogDoctorCandidate[];
+};
+
+export function buildFilteredClinicList(
+  clinics: readonly PublicClinicSummarySource[],
+  query: PublicClinicListQuery,
+): PublicClinicListResponse {
+  const allCities = new Set<string>();
+  const needle = query.search?.trim().toLowerCase() ?? '';
+  const cityFilter = query.city?.trim().toLowerCase() ?? '';
+  const summaries: PublicClinicSummary[] = [];
+
+  for (const clinic of clinics) {
+    const bookable = filterBookableClinicData(clinic);
+    if (bookable.doctors.length === 0) continue;
+
+    const clinicCities = Array.from(
+      new Set(bookable.branches.map((branch) => branch.city.trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+    for (const city of clinicCities) allCities.add(city);
+
+    if (cityFilter && !clinicCities.some((city) => city.toLowerCase() === cityFilter)) continue;
+
+    if (needle) {
+      const haystacks = [
+        clinic.name,
+        clinic.slug,
+        ...clinicCities,
+        ...bookable.branches.map((b) => b.name),
+        ...bookable.services.map((s) => s.name),
+        ...bookable.doctors.map((d) => d.specialty),
+      ];
+      if (!haystacks.some((value) => value.toLowerCase().includes(needle))) continue;
+    }
+
+    summaries.push({
+      name: clinic.name,
+      slug: clinic.slug,
+      timezone: clinic.timezone,
+      paymentMode: clinic.paymentMode,
+      isDemo: clinic.isDemo,
+      cities: clinicCities,
+      branchCount: bookable.branches.length,
+      doctorCount: bookable.doctors.length,
+      serviceCount: bookable.services.length,
+    });
+  }
+
+  return {
+    clinics: summaries,
+    cities: Array.from(allCities).sort((a, b) => a.localeCompare(b)),
   };
 }

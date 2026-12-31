@@ -10,6 +10,7 @@ A multi-tenant clinic appointment booking and 1:1 video-consultation platform. P
 - **Concurrency-safe bookings:** Temporary slot holds, email OTP verification, global lock ordering (`clinics FOR SHARE` → `doctors FOR UPDATE`), and a PostgreSQL `btree_gist` exclusion constraint prevent double bookings under concurrent requests.
 - **Payment & webhook reconciliation:** Razorpay test-mode checkout paired with an idempotent, raw-body HMAC-verified webhook endpoint (`POST /public/bookings/webhooks/razorpay`) handles closed-browser captures, late payments, retries, and refund-review boundaries safely.
 - **1:1 video consultations:** Agora RTC rooms linked 1:1 to virtual appointments, with post-commit token signing, bounded join windows, duplicate-tab protection, and OTP-based link recovery for guests.
+- **Post-consultation & patient experience:** Consultation wrap-up notes, draft-to-published prescriptions with server-streamed `pdfkit` PDF downloads, clinic directory search and city filtering, follow-up booking prefill, post-visit feedback ratings, and OTP-gated patient appointment history without patient accounts.
 - **Production-minded frontend:** Next.js App Router with feature-first architecture, TanStack Query caching keyed by `clinicId`, custom accessible dropdown/calendar controls, toast feedback, and responsive mobile layouts.
 
 ## System Architecture
@@ -144,17 +145,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs two jobs on every pull request 
 
 The following capabilities are planned for future iterations and are **not yet implemented**:
 
-- **Post-consultation, prescriptions & patient experience**
-  - Consultation completion & post-visit wrap-up
-  - Prescription creation, publishing, and PDF download
-  - Patient appointment history
-  - Patient feedback
-  - Follow-up booking
-  - Clinic directory search and city filtering
 - **Platform administration**
   - Suspend or remove a clinic
 - **Trust & discovery**
-  - Ratings and reviews
+  - Public ratings and reviews
 
 ## Documentation
 

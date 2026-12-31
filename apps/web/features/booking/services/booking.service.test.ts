@@ -37,6 +37,7 @@ describe('booking.service', () => {
 
     await expect(listPublicClinics(controller.signal)).resolves.toEqual({
       clinics: [bookingTestClinicSummary],
+      cities: [],
     });
     await expect(getPublicClinicBySlug('Sunrise-Health', controller.signal)).resolves.toEqual({
       clinic: bookingTestClinicDetail,

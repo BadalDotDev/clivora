@@ -23,6 +23,7 @@ const sampleClinic: PublicClinicSummary = {
   timezone: 'Asia/Kolkata',
   paymentMode: 'online_test',
   isDemo: true,
+  cities: ['Mumbai'],
   branchCount: 2,
   doctorCount: 3,
   serviceCount: 4,
@@ -45,7 +46,7 @@ afterEach(() => {
 
 describe('ClinicDirectory', () => {
   it('shows loading state then renders clinic summaries with booking links', async () => {
-    listClinicsMock.mockResolvedValueOnce({ clinics: [sampleClinic] });
+    listClinicsMock.mockResolvedValueOnce({ clinics: [sampleClinic], cities: ['Mumbai'] });
     renderWithQuery(<ClinicDirectory />);
 
     expect(screen.getByRole('status').textContent).toMatch(/Loading available clinics/i);
@@ -66,8 +67,8 @@ describe('ClinicDirectory', () => {
 
   it('shows empty state with refresh action when no clinics exist', async () => {
     listClinicsMock
-      .mockResolvedValueOnce({ clinics: [] })
-      .mockResolvedValueOnce({ clinics: [sampleClinic] });
+      .mockResolvedValueOnce({ clinics: [], cities: [] })
+      .mockResolvedValueOnce({ clinics: [sampleClinic], cities: ['Mumbai'] });
     renderWithQuery(<ClinicDirectory />);
 
     await waitFor(() => {
@@ -83,7 +84,7 @@ describe('ClinicDirectory', () => {
   it('shows sanitized booking error on failure and recovers on retry', async () => {
     listClinicsMock
       .mockRejectedValueOnce(new ApiError(503, 'payment_unavailable'))
-      .mockResolvedValueOnce({ clinics: [sampleClinic] });
+      .mockResolvedValueOnce({ clinics: [sampleClinic], cities: ['Mumbai'] });
     renderWithQuery(<ClinicDirectory />);
 
     await waitFor(() => {
@@ -99,6 +100,7 @@ describe('ClinicDirectory', () => {
   });
   it('renders non-demo clinic without demo badge and uses singular counts', async () => {
     listClinicsMock.mockResolvedValueOnce({
+      cities: ['Mumbai'],
       clinics: [
         {
           ...sampleClinic,
@@ -120,14 +122,14 @@ describe('ClinicDirectory', () => {
     expect(screen.queryByText('Demo clinic')).toBeNull();
     expect(screen.getByText(/1 branch · 1 doctor/)).toBeTruthy();
     expect(screen.getByText('1 service')).toBeTruthy();
-    expect(screen.getByText('Pay at clinic')).toBeTruthy();
+    expect(screen.getAllByText('Pay at clinic').length).toBeGreaterThanOrEqual(2);
   });
 
   it('sanitizes unexpected non-ApiError messages and preserves loaded cards on refetch failure', async () => {
     const secretText = 'db_password_leak_xyz';
     listClinicsMock
       .mockRejectedValueOnce(new Error(secretText))
-      .mockResolvedValueOnce({ clinics: [sampleClinic] })
+      .mockResolvedValueOnce({ clinics: [sampleClinic], cities: ['Mumbai'] })
       .mockRejectedValueOnce(new Error(secretText));
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: 0 } },
