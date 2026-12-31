@@ -54,16 +54,17 @@ export function HomeHero() {
         </div>
 
         <div className="lg:col-span-6">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-surface-muted shadow-md lg:aspect-[5/4]">
+          <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-border bg-surface-muted shadow-md lg:aspect-[16/10]">
             <video
               src="/brand/hero-consultation.mp4"
+              poster="/brand/hero-consultation-poster.jpg"
               autoPlay
               muted
               loop
               playsInline
               preload="metadata"
               aria-label="Clinician welcoming a patient in a bright consultation room"
-              className="h-full w-full origin-top-left scale-[1.12] object-cover object-top"
+              className="h-full w-full object-cover object-right"
             />
             <div
               className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-surface/20 via-transparent to-transparent"

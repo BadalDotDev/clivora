@@ -105,7 +105,7 @@ export function DoctorVideoPage({ appointmentId }: { appointmentId: string }) {
     call.status === 'joining' || call.status === 'connected' || call.status === 'reconnecting';
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-text-primary">

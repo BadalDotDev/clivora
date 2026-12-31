@@ -33,16 +33,14 @@ export function HomeCareBands() {
 
       <section id="how-it-works" className="bg-brand-subtle py-12 text-text-primary md:py-16">
         <div className="mx-auto max-w-7xl px-5 md:px-8 lg:px-12">
-          <div className="mb-8 flex flex-col justify-between gap-4 md:mb-10 md:flex-row md:items-end">
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-primary">
-                How It Works
-              </span>
-              <h2 className="font-display text-3xl font-semibold tracking-tight text-text-primary md:text-5xl">
-                Four calm steps from clinic choice to visit.
-              </h2>
-            </div>
-            <p className="max-w-md text-sm leading-relaxed text-text-secondary md:text-base">
+          <div className="mb-8 flex max-w-2xl flex-col gap-3 md:mb-10">
+            <span className="text-xs font-semibold uppercase tracking-wider text-text-primary">
+              How It Works
+            </span>
+            <h2 className="font-display text-3xl font-semibold tracking-tight text-text-primary md:text-5xl">
+              Four calm steps from clinic choice to visit.
+            </h2>
+            <p className="text-sm leading-relaxed text-text-secondary md:text-base">
               Built around guest booking — no account creation, no phone trees.
             </p>
           </div>

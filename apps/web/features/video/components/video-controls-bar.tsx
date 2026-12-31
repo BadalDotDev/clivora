@@ -28,69 +28,14 @@ export function VideoControlsBar({
   const [confirmEnd, setConfirmEnd] = useState(false);
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl bg-ink-surface p-3 text-ink-foreground shadow-md sm:flex-row sm:justify-center">
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button
-          type="button"
-          variant={isMicMuted ? 'secondary' : 'outline'}
-          onClick={onToggleMic}
-          aria-pressed={isMicMuted}
-          className="min-w-[7.5rem] rounded-full border-white/20 bg-white/10 text-white hover:bg-white/20"
-        >
-          {isMicMuted ? (
-            <MicOff size={15} strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <Mic size={15} strokeWidth={1.75} aria-hidden="true" />
-          )}
-          {isMicMuted ? 'Unmute mic' : 'Mute mic'}
-        </Button>
-
-        <Button
-          type="button"
-          variant={isCamOff ? 'secondary' : 'outline'}
-          onClick={onToggleCam}
-          aria-pressed={isCamOff}
-          className="min-w-[8.5rem] rounded-full border-white/20 bg-white/10 text-white hover:bg-white/20"
-        >
-          {isCamOff ? (
-            <VideoOff size={15} strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <Video size={15} strokeWidth={1.75} aria-hidden="true" />
-          )}
-          {isCamOff ? 'Turn camera on' : 'Turn camera off'}
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onLeave}
-          className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/20"
-        >
-          <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
-          Leave call
-        </Button>
-
-        {isDoctor && onEndConsultation && !confirmEnd && (
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => setConfirmEnd(true)}
-            disabled={isEnding}
-            className="rounded-full"
-          >
-            <PhoneOff size={15} strokeWidth={1.75} aria-hidden="true" />
-            End consultation
-          </Button>
-        )}
-      </div>
-
-      {isDoctor && onEndConsultation && confirmEnd && (
+    <div className="flex flex-col items-center gap-2 rounded-full border border-white/15 bg-ink-stage/85 px-3.5 py-2 text-ink-foreground shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:flex-row sm:px-4">
+      {confirmEnd && isDoctor && onEndConsultation ? (
         <div
           role="group"
           aria-label="Confirm ending consultation"
-          className="flex flex-wrap items-center justify-center gap-2 rounded-full border border-danger/40 bg-danger/15 px-3.5 py-1.5 text-xs text-white"
+          className="flex flex-wrap items-center justify-center gap-2 px-1 text-xs text-white"
         >
-          <span>End for both participants?</span>
+          <span className="whitespace-nowrap">End for both participants?</span>
           <Button
             type="button"
             size="sm"
@@ -113,6 +58,75 @@ export function VideoControlsBar({
           >
             Cancel
           </Button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleMic}
+            aria-pressed={isMicMuted}
+            aria-label={isMicMuted ? 'Unmute mic' : 'Mute mic'}
+            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition-colors ${
+              isMicMuted
+                ? 'bg-danger/25 text-white ring-1 ring-danger/40 hover:bg-danger/35'
+                : 'bg-white/10 text-ink-foreground hover:bg-white/20'
+            }`}
+          >
+            {isMicMuted ? (
+              <MicOff size={15} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Mic size={15} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">{isMicMuted ? 'Unmute' : 'Mic'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleCam}
+            aria-pressed={isCamOff}
+            aria-label={isCamOff ? 'Turn camera on' : 'Turn camera off'}
+            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition-colors ${
+              isCamOff
+                ? 'bg-danger/25 text-white ring-1 ring-danger/40 hover:bg-danger/35'
+                : 'bg-white/10 text-ink-foreground hover:bg-white/20'
+            }`}
+          >
+            {isCamOff ? (
+              <VideoOff size={15} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Video size={15} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">{isCamOff ? 'Camera off' : 'Camera'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLeave}
+            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-semibold transition-all active:scale-[0.98] ${
+              isDoctor
+                ? 'border border-white/15 bg-white/10 text-ink-foreground hover:bg-white/20'
+                : 'bg-danger text-white hover:opacity-90'
+            }`}
+          >
+            {isDoctor ? (
+              <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <PhoneOff size={15} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>Leave call</span>
+          </button>
+
+          {isDoctor && onEndConsultation && (
+            <button
+              type="button"
+              onClick={() => setConfirmEnd(true)}
+              disabled={isEnding}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-danger px-4 text-xs font-semibold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <PhoneOff size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>End consultation</span>
+            </button>
+          )}
         </div>
       )}
     </div>

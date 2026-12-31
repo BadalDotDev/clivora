@@ -10,17 +10,22 @@ type AppProvidersProps = {
   children: ReactNode;
 };
 
+function isNonPublicQuery(query: { queryKey: readonly unknown[] }): boolean {
+  return query.queryKey[0] !== 'public';
+}
+
 /**
  * Composes client-side providers for the Next.js App Router root layout.
  * Creates one QueryClient per browser instance to avoid SSR cache leakage,
- * and clears cached server state synchronously on auth session boundaries.
+ * and clears authenticated/staff cached state synchronously on auth session
+ * boundaries without canceling unrelated public booking queries.
  */
 export function AppProviders({ children }: AppProvidersProps) {
   const [queryClient] = useState(createQueryClient);
 
   const handleSessionReset = useCallback(() => {
-    void queryClient.cancelQueries();
-    queryClient.clear();
+    void queryClient.cancelQueries({ predicate: isNonPublicQuery });
+    queryClient.removeQueries({ predicate: isNonPublicQuery });
   }, [queryClient]);
 
   return (
