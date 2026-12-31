@@ -80,25 +80,43 @@ body {
   }
 }
 
-@keyframes clivoraStethoscopeFloat {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
+@keyframes clivoraHeartbeatRailLeft {
+  0% {
+    transform: translateX(-100%);
   }
-  50% {
-    transform: translateY(-6px) scale(1.04);
+  30% {
+    transform: translateX(0%);
+  }
+  56%,
+  100% {
+    transform: translateX(100%);
   }
 }
 
-@keyframes clivoraPulseRing {
+@keyframes clivoraHeartbeatCenter {
   0%,
-  100% {
-    transform: scale(0.95);
-    opacity: 0.45;
+  28% {
+    stroke-dashoffset: 100;
   }
-  50% {
-    transform: scale(1.14);
-    opacity: 0.12;
+  66% {
+    stroke-dashoffset: 0;
+  }
+  90%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes clivoraHeartbeatRailRight {
+  0%,
+  64% {
+    transform: translateX(-100%);
+  }
+  88% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
   }
 }
 
@@ -130,12 +148,36 @@ body {
   animation: clivoraChipFloat 6s ease-in-out 2.8s infinite;
 }
 
-.clivora-stethoscope-float {
-  animation: clivoraStethoscopeFloat 1.9s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+.clivora-hb-fade-mask {
+  mask-image: linear-gradient(to right, transparent 0%, black 18%, black 82%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 18%,
+    black 82%,
+    transparent 100%
+  );
 }
 
-.clivora-pulse-ring {
-  animation: clivoraPulseRing 1.9s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+.clivora-hb-rail {
+  transform: translateX(-100%);
+}
+
+.clivora-hb-rail-left {
+  animation: clivoraHeartbeatRailLeft 2.2s linear infinite;
+}
+
+.clivora-hb-segment {
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+}
+
+.clivora-hb-heart {
+  animation: clivoraHeartbeatCenter 2.2s linear infinite;
+}
+
+.clivora-hb-rail-right {
+  animation: clivoraHeartbeatRailRight 2.2s linear infinite;
 }
 
 .clivora-glass-nav {
@@ -169,8 +211,11 @@ body {
   .clivora-chip-float-1,
   .clivora-chip-float-2,
   .clivora-chip-float-3,
-  .clivora-stethoscope-float,
-  .clivora-pulse-ring {
+  .clivora-hb-rail-left,
+  .clivora-hb-rail-right,
+  .clivora-hb-heart {
     animation: none !important;
+    transform: translateX(0) !important;
+    stroke-dashoffset: 0 !important;
   }
 }

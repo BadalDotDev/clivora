@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { HomeFaqSection } from '@/features/home/components/home-faq-section';
+import { HomePostVisitSection } from '@/features/home/components/home-post-visit-section';
 import { HomeVisitModes } from '@/features/home/components/home-visit-modes';
 
 const STEPS = [
@@ -8,21 +9,25 @@ const STEPS = [
     num: '01',
     title: 'Choose clinic, branch, service & doctor',
     body: 'Select a clinic, pick the branch and visit service, and view available clinicians.',
+    badgeClass: 'bg-brand text-brand-foreground',
   },
   {
     num: '02',
     title: 'Hold real-time slot (no account)',
     body: 'Place a temporary hold on an open slot as a guest without creating a password.',
+    badgeClass: 'border border-brand/30 bg-brand-subtle text-text-primary',
   },
   {
     num: '03',
     title: 'Verify with 6-digit email OTP',
     body: 'Confirm your booking email with a quick 6-digit one-time verification code.',
+    badgeClass: 'border border-brand/30 bg-brand-subtle text-text-primary',
   },
   {
     num: '04',
     title: 'Confirm & join in-person or video',
-    body: 'Complete pay-at-clinic or online checkout and join in person or via browser video.',
+    body: 'Complete pay-at-clinic or online checkout, join in person or via browser video, and access your digital Rx PDF afterward.',
+    badgeClass: 'border border-brand bg-surface text-brand',
   },
 ] as const;
 
@@ -31,38 +36,57 @@ export function HomeCareBands() {
     <>
       <HomeVisitModes />
 
-      <section id="how-it-works" className="bg-brand-subtle py-12 text-text-primary md:py-16">
+      <section
+        id="how-it-works"
+        className="border-b border-border bg-background py-14 text-text-primary md:py-20"
+      >
         <div className="mx-auto max-w-7xl px-5 md:px-8 lg:px-12">
-          <div className="mb-8 flex max-w-2xl flex-col gap-3 md:mb-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-text-primary">
-              How It Works
-            </span>
-            <h2 className="font-display text-3xl font-semibold tracking-tight text-text-primary md:text-5xl">
-              Four calm steps from clinic choice to visit.
-            </h2>
-            <p className="text-sm leading-relaxed text-text-secondary md:text-base">
-              Built around guest booking — no account creation, no phone trees.
-            </p>
+          <div className="mb-12 grid grid-cols-1 items-end gap-6 md:mb-14 lg:grid-cols-12">
+            <div className="flex flex-col gap-2.5 lg:col-span-7">
+              <span className="text-xs font-semibold uppercase tracking-wider text-brand">
+                How It Works
+              </span>
+              <h2 className="font-display text-3xl font-semibold tracking-tight text-text-primary md:text-5xl">
+                Four calm steps from clinic choice to visit.
+              </h2>
+            </div>
+            <div className="lg:col-span-5 lg:pb-1">
+              <p className="max-w-md text-sm leading-relaxed text-text-secondary md:text-base">
+                Built around guest booking — no account creation, no phone trees.
+              </p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-            {STEPS.map((step) => (
-              <div
-                key={step.num}
-                className="flex flex-col gap-2.5 rounded-xl bg-surface p-5 shadow-sm"
-              >
-                <span className="font-mono text-xs font-semibold text-brand tabular-nums">
-                  {step.num}
-                </span>
-                <h3 className="font-display text-xl font-semibold leading-snug text-text-primary">
-                  {step.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-text-secondary">{step.body}</p>
-              </div>
-            ))}
+          <div className="relative">
+            <div
+              className="absolute left-0 right-0 top-5 hidden h-px bg-border lg:block"
+              aria-hidden="true"
+            />
+            <ol className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4 lg:gap-7">
+              {STEPS.map((step) => (
+                <li key={step.num} className="relative flex flex-col gap-4">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums ${step.badgeClass}`}
+                    >
+                      {step.num}
+                    </span>
+                    <span className="h-px flex-1 bg-border lg:hidden" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <h3 className="font-display text-xl font-semibold leading-snug text-text-primary">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-text-secondary">{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
+
+      <HomePostVisitSection />
 
       <HomeFaqSection />
 

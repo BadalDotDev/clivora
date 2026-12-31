@@ -1,10 +1,11 @@
-import { Stethoscope } from 'lucide-react';
-
 type PageLoaderProps = {
   label?: string;
   fullScreen?: boolean;
   compact?: boolean;
 };
+
+const HEART_LINE_PATH =
+  'M 0 62 H 46 C 34 51, 18 42, 18 28 C 18 14, 30 8, 41 10 C 50 11.5, 57 18, 60 28 C 63 18, 70 11.5, 79 10 C 90 8, 102 14, 102 28 C 102 42, 86 51, 74 62 H 120';
 
 export function PageLoader({
   label = 'Loading…',
@@ -14,32 +15,51 @@ export function PageLoader({
   const heightClass = fullScreen
     ? 'min-h-screen bg-background py-12'
     : compact
-      ? 'min-h-[180px] bg-transparent py-8'
+      ? 'min-h-[160px] bg-transparent py-8'
       : 'min-h-[55vh] bg-background py-12';
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`flex w-full flex-col items-center justify-center gap-4 px-6 ${heightClass}`}
+      className={`flex w-full flex-col items-center justify-center gap-3 overflow-hidden ${heightClass}`}
     >
-      <div className="relative flex h-20 w-20 items-center justify-center">
-        <span
-          aria-hidden="true"
-          className="clivora-pulse-ring absolute inset-0 rounded-full bg-brand-subtle"
-        />
-        <span
-          aria-hidden="true"
-          className="relative inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-brand/20 bg-surface shadow-sm"
+      <div className="clivora-hb-fade-mask flex w-full items-end" aria-hidden="true">
+        <div className="relative mb-[8.5px] h-[3px] flex-1 overflow-hidden bg-brand-subtle/70">
+          <div className="clivora-hb-rail clivora-hb-rail-left h-full w-full bg-brand-active" />
+        </div>
+
+        <svg
+          width="120"
+          height="72"
+          viewBox="0 0 120 72"
+          fill="none"
+          className="h-[72px] w-[120px] shrink-0 overflow-visible"
         >
-          <Stethoscope
-            size={28}
-            strokeWidth={1.9}
-            className="clivora-stethoscope-float text-brand"
+          <path
+            d={HEART_LINE_PATH}
+            stroke="var(--brand-subtle)"
+            strokeWidth="3"
+            strokeLinecap="butt"
+            strokeLinejoin="round"
+            opacity="0.7"
           />
-        </span>
+          <path
+            d={HEART_LINE_PATH}
+            pathLength={100}
+            stroke="var(--brand-active)"
+            strokeWidth="3"
+            strokeLinecap="butt"
+            strokeLinejoin="round"
+            className="clivora-hb-segment clivora-hb-heart"
+          />
+        </svg>
+
+        <div className="relative mb-[8.5px] h-[3px] flex-1 overflow-hidden bg-brand-subtle/70">
+          <div className="clivora-hb-rail clivora-hb-rail-right h-full w-full bg-brand-active" />
+        </div>
       </div>
-      <p className="text-sm font-medium text-text-secondary">{label}</p>
+      <p className="px-6 text-sm font-medium text-text-secondary">{label}</p>
     </div>
   );
 }

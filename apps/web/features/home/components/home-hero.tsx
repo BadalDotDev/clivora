@@ -4,6 +4,7 @@ const TRUST_ITEMS = [
   'Guest booking · No account',
   'Real-time slot hold',
   'Browser 1:1 video',
+  'Digital Rx PDFs',
 ] as const;
 
 export function HomeHero() {
@@ -23,8 +24,8 @@ export function HomeHero() {
           </h1>
 
           <p className="clivora-hero-rise-3 max-w-xl text-base leading-relaxed text-text-secondary sm:text-lg">
-            Browse clinics, hold an open in-person or browser video slot in real time, and verify
-            with a quick email code — no account needed.
+            Browse clinics, hold an open in-person or browser video slot in real time, verify with a
+            quick email code, and access your digital Rx after the visit — no account needed.
           </p>
 
           <div className="clivora-hero-rise-4 flex flex-col items-stretch gap-3 pt-1 sm:flex-row sm:items-center sm:gap-4">
@@ -73,7 +74,7 @@ export function HomeHero() {
 
             <div className="clivora-glass-chip clivora-chip-float-1 absolute left-4 top-4 hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-text-primary sm:inline-flex">
               <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
-              Email OTP · 6-digit code
+              In-person or video room
             </div>
             <div className="clivora-glass-chip clivora-chip-float-2 absolute right-4 top-14 hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-text-primary sm:inline-flex">
               <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
@@ -81,7 +82,7 @@ export function HomeHero() {
             </div>
             <div className="clivora-glass-chip clivora-chip-float-3 absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-text-primary">
               <span className="h-2 w-2 rounded-full bg-info" aria-hidden="true" />
-              In-person or video room
+              Digital Rx
             </div>
           </div>
         </div>
