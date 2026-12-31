@@ -65,6 +65,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   'appointment.marked_no_show_by_doctor': 'Marked no-show by doctor',
   'appointment.rescheduled_by_patient': 'Rescheduled by patient',
   'video.ended_by_doctor': 'Video consultation ended by doctor',
+  'prescription.published': 'Prescription published',
 };
 
 export function formatAuditAction(action: string): string {

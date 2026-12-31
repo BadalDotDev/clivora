@@ -20,12 +20,25 @@ vi.mock('../services/booking-manage.service', () => ({
   cancelManagedBooking: vi.fn(),
 }));
 
+vi.mock('../services/post-consultation-manage.service', () => ({
+  getManagedPostConsultation: vi.fn().mockResolvedValue({
+    consultationNote: null,
+    prescription: null,
+    feedback: null,
+    followUp: null,
+  }),
+  downloadManagedPrescriptionPdf: vi.fn(),
+  submitManagedFeedback: vi.fn(),
+  requestPatientHistoryOtp: vi.fn(),
+  verifyPatientHistoryOtp: vi.fn(),
+}));
+
 const lookupMock = vi.mocked(lookupManagedBooking);
 const slotsMock = vi.mocked(listManagedRescheduleSlots);
 const rescheduleMock = vi.mocked(rescheduleManagedBooking);
 const cancelMock = vi.mocked(cancelManagedBooking);
 
-const validToken = 'a'.repeat(43);
+const validToken = 'a'.repeat(64);
 
 const confirmedAppointment: ManagedBookingDetails = {
   bookingReference: '770E8400',

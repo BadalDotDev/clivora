@@ -149,6 +149,7 @@ export function DoctorAppointmentsWorkspace() {
             isBusy={isBusy}
             allowCancel={false}
             showVideoLink
+            showPostConsultation
             onClose={() => state.setSelectedId(null)}
             onComplete={() =>
               void state.runAction(

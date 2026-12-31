@@ -52,6 +52,11 @@ enum VideoConsultationStatus {
   cancelled
 }
 
+enum PrescriptionStatus {
+  draft
+  published
+}
+
 model Clinic {
   id                String      @id @default(uuid()) @db.Uuid
   name              String
@@ -76,9 +81,13 @@ model Clinic {
   patients          Patient[]
   appointments      Appointment[]
   payments          Payment[]
-  emailOtps          EmailOtp[]
-  videoConsultations VideoConsultation[]
-  auditLogs          AuditLog[]
+  emailOtps           EmailOtp[]
+  historyOtps         HistoryOtp[]
+  videoConsultations  VideoConsultation[]
+  consultationNotes   ConsultationNote[]
+  prescriptions       Prescription[]
+  appointmentFeedback AppointmentFeedback[]
+  auditLogs           AuditLog[]
 
   @@map("clinics")
 }
@@ -186,6 +195,8 @@ model Doctor {
   availabilityRules AvailabilityRule[]
   timeOffs          TimeOff[]
   appointments      Appointment[]
+  consultationNotes ConsultationNote[]
+  prescriptions     Prescription[]
 
   @@unique([id, clinicId])
   @@index([clinicId])
@@ -337,6 +348,9 @@ model Appointment {
   payments          Payment[]
   emailOtps         EmailOtp[]
   videoConsultation VideoConsultation?
+  consultationNote  ConsultationNote?
+  prescription      Prescription?
+  feedback          AppointmentFeedback?
 
   @@unique([id, clinicId])
   @@index([clinicId, startsAt])
@@ -446,4 +460,80 @@ model AuditLog {
   @@index([clinicId, createdAt])
   @@index([entity, entityId])
   @@map("audit_log")
+}
+
+model ConsultationNote {
+  id             String   @id @default(uuid()) @db.Uuid
+  clinicId       String   @map("clinic_id") @db.Uuid
+  appointmentId  String   @unique @map("appointment_id") @db.Uuid
+  doctorId       String   @map("doctor_id") @db.Uuid
+  summary        String
+  diagnosis      String?
+  followUpAdvice String?  @map("follow_up_advice")
+  followUpDays   Int?     @map("follow_up_days")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  clinic      Clinic      @relation(fields: [clinicId], references: [id])
+  doctor      Doctor      @relation(fields: [doctorId, clinicId], references: [id, clinicId])
+  appointment Appointment @relation(fields: [appointmentId, clinicId], references: [id, clinicId])
+
+  @@unique([appointmentId, clinicId])
+  @@index([clinicId, doctorId])
+  @@map("consultation_notes")
+}
+
+model Prescription {
+  id            String             @id @default(uuid()) @db.Uuid
+  clinicId      String             @map("clinic_id") @db.Uuid
+  appointmentId String             @unique @map("appointment_id") @db.Uuid
+  doctorId      String             @map("doctor_id") @db.Uuid
+  status        PrescriptionStatus @default(draft)
+  items         Json
+  notes         String?
+  publishedAt   DateTime?          @map("published_at") @db.Timestamptz(3)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  clinic      Clinic      @relation(fields: [clinicId], references: [id])
+  doctor      Doctor      @relation(fields: [doctorId, clinicId], references: [id, clinicId])
+  appointment Appointment @relation(fields: [appointmentId, clinicId], references: [id, clinicId])
+
+  @@unique([appointmentId, clinicId])
+  @@index([clinicId, status])
+  @@map("prescriptions")
+}
+
+model AppointmentFeedback {
+  id            String   @id @default(uuid()) @db.Uuid
+  clinicId      String   @map("clinic_id") @db.Uuid
+  appointmentId String   @unique @map("appointment_id") @db.Uuid
+  rating        Int
+  comment       String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  clinic      Clinic      @relation(fields: [clinicId], references: [id])
+  appointment Appointment @relation(fields: [appointmentId, clinicId], references: [id, clinicId])
+
+  @@unique([appointmentId, clinicId])
+  @@index([clinicId, rating])
+  @@map("appointment_feedback")
+}
+
+model HistoryOtp {
+  id        String    @id @default(uuid()) @db.Uuid
+  clinicId  String    @map("clinic_id") @db.Uuid
+  email     String
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+
+  @@index([clinicId, email, expiresAt])
+  @@index([expiresAt])
+  @@map("history_otps")
 }

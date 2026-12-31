@@ -28,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
       await fx.prisma.paymentWebhookEvent.deleteMany({
         where: { eventId: { in: [oldEvId, recentEvId] } },
       });
+      await fx.prisma.historyOtp.deleteMany({ where: { clinicId: fx.clinicId } });
       await fx.prisma.passwordResetToken.deleteMany({ where: { userId: fx.userId } });
       await fx.prisma.invite.deleteMany({ where: { clinicId: fx.clinicId } });
     }
@@ -72,6 +73,22 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
         email: 'old@clivora.test',
         codeHash: 'a'.repeat(64),
         expiresAt: twoDaysAgo,
+      },
+    });
+    const oldHistoryOtp = await fx.prisma.historyOtp.create({
+      data: {
+        clinicId: fx.clinicId,
+        email: 'old-history@clivora.test',
+        codeHash: 'd'.repeat(64),
+        expiresAt: twoDaysAgo,
+      },
+    });
+    const activeHistoryOtp = await fx.prisma.historyOtp.create({
+      data: {
+        clinicId: fx.clinicId,
+        email: 'active-history@clivora.test',
+        codeHash: 'e'.repeat(64),
+        expiresAt: twoHoursFromNow,
       },
     });
     const oldReset = await fx.prisma.passwordResetToken.create({
@@ -123,6 +140,7 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
     const first = await svc.runCleanup();
     expect(first.expiredHolds).toBeGreaterThanOrEqual(1);
     expect(first.deletedOtps).toBeGreaterThanOrEqual(1);
+    expect(first.deletedHistoryOtps).toBeGreaterThanOrEqual(1);
     expect(first.deletedResetTokens).toBeGreaterThanOrEqual(1);
     expect(first.deletedInvites).toBeGreaterThanOrEqual(1);
     expect(first.deletedWebhookEvents).toBeGreaterThanOrEqual(1);
@@ -135,6 +153,10 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
       (await fx.prisma.appointment.findUniqueOrThrow({ where: { id: activeHold.id } })).status,
     ).toBe('held');
     expect(await fx.prisma.emailOtp.findUnique({ where: { id: oldOtp.id } })).toBeNull();
+    expect(await fx.prisma.historyOtp.findUnique({ where: { id: oldHistoryOtp.id } })).toBeNull();
+    expect(
+      await fx.prisma.historyOtp.findUnique({ where: { id: activeHistoryOtp.id } }),
+    ).not.toBeNull();
     expect(
       await fx.prisma.passwordResetToken.findUnique({ where: { id: oldReset.id } }),
     ).toBeNull();
@@ -157,6 +179,7 @@ describe.skipIf(!testDatabaseUrl)('maintenance cleanup PostgreSQL integration', 
     expect(second).toEqual({
       expiredHolds: 0,
       deletedOtps: 0,
+      deletedHistoryOtps: 0,
       deletedResetTokens: 0,
       deletedInvites: 0,
       deletedWebhookEvents: 0,

@@ -7,6 +7,7 @@ import {
   type ClinicAppointmentSummary,
 } from '@clivora/shared';
 import type { Prisma } from '../../generated/prisma/client';
+import { formatBookingReference } from './booking-reference';
 import { DOCTOR_NOTIFICATION_SELECT } from './doctor-notification-email';
 
 export {
@@ -119,7 +120,7 @@ export function serializeAppointmentSummary(
   const refundRequired = row.payments.some((p) => refundPaymentIds.has(p.id));
   return {
     id: row.id,
-    bookingReference: row.id.slice(0, 8).toUpperCase(),
+    bookingReference: formatBookingReference(row.id),
     status: row.status,
     paymentMode: row.paymentMode,
     paymentStatus: row.paymentStatus,

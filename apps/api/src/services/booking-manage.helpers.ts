@@ -1,5 +1,6 @@
 import type { ManageableAppointmentStatus, ManagedBookingDetails } from '@clivora/shared';
 import type { Prisma } from '../../generated/prisma/client';
+import { formatBookingReference } from './booking-reference';
 
 const MANAGEABLE_STATUSES = new Set<string>(['confirmed', 'cancelled', 'completed', 'no_show']);
 
@@ -60,7 +61,7 @@ export function toManagedBookingDetails(
   status: ManageableAppointmentStatus,
 ): ManagedBookingDetails {
   return {
-    bookingReference: appointment.id.slice(0, 8).toUpperCase(),
+    bookingReference: formatBookingReference(appointment.id),
     status,
     paymentStatus: appointment.paymentStatus,
     paymentMode: appointment.paymentMode,

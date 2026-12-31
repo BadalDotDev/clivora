@@ -36,8 +36,19 @@ import { apiRequest } from '../../../lib/api/client';
  * Public guest booking API client.
  * Every call omits cookies, Authorization headers, and auth refresh/retry logic.
  */
-export async function listPublicClinics(signal?: AbortSignal): Promise<PublicClinicListResponse> {
-  const response = await apiRequest<unknown>('/public/clinics', {
+export async function listPublicClinics(
+  signalOrQuery?: AbortSignal | { search?: string; city?: string },
+  maybeSignal?: AbortSignal,
+): Promise<PublicClinicListResponse> {
+  const isSignal = signalOrQuery instanceof AbortSignal;
+  const signal = isSignal ? signalOrQuery : maybeSignal;
+  const query = isSignal ? undefined : signalOrQuery;
+  const params = new URLSearchParams();
+  if (query?.search?.trim()) params.set('search', query.search.trim());
+  if (query?.city?.trim()) params.set('city', query.city.trim());
+  const qs = params.toString();
+
+  const response = await apiRequest<unknown>(`/public/clinics${qs ? `?${qs}` : ''}`, {
     method: 'GET',
     credentials: 'omit',
     ...(signal ? { signal } : {}),

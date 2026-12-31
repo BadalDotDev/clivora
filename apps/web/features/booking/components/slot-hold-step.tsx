@@ -2,6 +2,7 @@
 
 import type { PublicClinicDetail } from '@clivora/shared';
 import { Alert } from '@/components/ui/alert';
+import type { InitialBookingSelection } from '../utils/booking-selection.utils';
 import type { ActiveBookingHold } from '../utils/booking-wizard.types';
 import { BookingSummaryCard } from './booking-summary-card';
 import { HoldBanner } from './hold-banner';
@@ -11,6 +12,7 @@ import { useSlotHoldFlow, type HoldClearReason } from './use-slot-hold-flow';
 
 export type SlotHoldStepProps = {
   clinic: PublicClinicDetail;
+  initialSelection?: InitialBookingSelection;
   onHoldCreated?: (activeHold: ActiveBookingHold) => void;
   onHoldCleared?: (reason: HoldClearReason) => void;
   onContinueToVerify?: () => void;
@@ -25,13 +27,14 @@ export type SlotHoldStepProps = {
  */
 export function SlotHoldStep({
   clinic,
+  initialSelection,
   onHoldCreated,
   onHoldCleared,
   onContinueToVerify,
   disabled = false,
   showSelectionUi = true,
 }: SlotHoldStepProps) {
-  const flow = useSlotHoldFlow({ clinic, onHoldCreated, onHoldCleared });
+  const flow = useSlotHoldFlow({ clinic, initialSelection, onHoldCreated, onHoldCleared });
   const selectionDisabled = disabled || flow.isBusy;
   const pickerDisabled = disabled || flow.isBusy || flow.activeHold !== null;
 

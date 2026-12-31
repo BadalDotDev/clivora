@@ -212,6 +212,13 @@ Virtual consultations link 1:1 with appointments via the `video_consultations` t
 - **Lifecycle sync:** Appointment cancellations (`booking-cancel`, clinic admin cancel, time-off/closure cancel) transition non-terminal consultations to `cancelled`; completion/no-show and the maintenance cleanup job (`endsAt + 30m`) transition non-terminal consultations to `ended`. Rescheduling preserves the existing `scheduled` consultation row and recomputes the join window dynamically.
 - **Out of scope:** Recording, text chat, screen sharing, and multi-party group calls.
 
+### Post-consultation, prescriptions & patient history
+
+- **Models:** `ConsultationNote`, `Prescription` (`draft | published`, immutable once published), `AppointmentFeedback` (1–5 star rating, single submission per completed visit), and `HistoryOtp` (dedicated HMAC-hashed OTP store scoped to `(clinicId, email)`). All appointment-owned records enforce composite tenant foreign keys (`[appointmentId, clinicId] -> Appointment[id, clinicId]`).
+- **Doctor routes (`/doctor/appointments/:id`):** `GET /post-consultation`, `PUT /note`, `PUT /prescription`, `POST /prescription/publish` (atomic conditional transition + `prescription.published` audit log + best-effort post-commit patient email), and `GET /prescription/pdf` (server-streamed A4 PDF via `pdfkit`).
+- **Guest patient routes (`/public/bookings`):** `POST /manage/post-consultation` (published prescriptions only), `POST /manage/prescription/pdf` (published only), `POST /manage/feedback`, `POST /history/request` (non-enumerating), and `POST /history/verify` (atomic consumption, max 5 attempts, clinic-scoped history with follow-up prefill metadata).
+- **Frontend flows:** Clinic directory search & city filtering (`/book`), follow-up query prefill validated against loaded clinic catalogs (`/book/[clinicSlug]`), doctor notes/prescription editor inside the appointment detail drawer, and `/manage` tabs for visit summaries, PDF downloads, ratings, and OTP-verified appointment history.
+
 External integrations include:
 
 - Brevo HTTPS transactional email API (over port 443, used instead of SMTP because Render Free blocks outbound SMTP ports).

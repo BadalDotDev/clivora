@@ -22,3 +22,10 @@ to fit, change the plan before building on it.
 - [x] Neon supports `CREATE EXTENSION btree_gist;` (needed for the double-booking constraint).
 - [x] Brevo can send from a single verified address without owning a domain.
 - [x] Razorpay test mode is available without business verification.
+
+## Feature and Retention Limits
+
+- **Immutable published prescriptions:** Once a doctor publishes a prescription, it cannot be edited, amended, or voided. Corrections require recording a follow-up visit note or new appointment.
+- **Prescription PDF character support:** Standard `pdfkit` Helvetica supports WinAnsi/Latin-1 text. Common symbols (including `₹` → `INR `) and typographic punctuation are normalized; non-Latin scripts fall back to `?` until a custom Unicode font is bundled.
+- **History OTP retention & cleanup:** Patient appointment history OTPs (`history_otps`) expire after 10 minutes with a 60-second resend cooldown and a 5-attempt cap. Expired rows older than 24 hours are purged in bounded batches by `POST /internal/maintenance/cleanup`.
+- **Clinic directory scan bound:** Public clinic discovery queries are bounded to 100 bookable clinics per request.

@@ -15,6 +15,7 @@ export * from './schemas/doctor-appointments.schema';
 export * from './schemas/doctor.schema';
 export * from './schemas/invite.schema';
 export * from './schemas/password-reset.schema';
+export * from './schemas/post-consultation.schema';
 export * from './schemas/public-catalog.schema';
 export * from './schemas/public-slots.schema';
 export * from './schemas/service.schema';

@@ -26,10 +26,12 @@ function toSlotsQueryCandidate(params: PublicSlotsKeyParams | null | undefined) 
   };
 }
 
-export function usePublicClinicsQuery() {
+export function usePublicClinicsQuery(params?: { search?: string; city?: string }) {
+  const hasFilter = Boolean(params?.search?.trim() || params?.city?.trim());
   return useQuery({
-    queryKey: bookingKeys.clinics(),
-    queryFn: ({ signal }) => listPublicClinics(signal),
+    queryKey: bookingKeys.clinics(params),
+    queryFn: ({ signal }) =>
+      hasFilter ? listPublicClinics(params, signal) : listPublicClinics(signal),
   });
 }
 

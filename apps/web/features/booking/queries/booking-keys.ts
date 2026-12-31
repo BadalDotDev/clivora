@@ -17,9 +17,21 @@ function normalizeSlug(slug: string): string {
  * Never include hold/manage tokens, OTP codes, patient PII, emails, phones,
  * payment signatures, or secrets.
  */
+export type PublicClinicsKeyParams = {
+  search?: string;
+  city?: string;
+};
+
 export const bookingKeys = {
   all: ['public', 'booking'] as const,
-  clinics: () => [...bookingKeys.all, 'clinics'] as const,
+  clinics: (params?: PublicClinicsKeyParams) =>
+    params?.search?.trim() || params?.city?.trim()
+      ? ([
+          ...bookingKeys.all,
+          'clinics',
+          { search: params.search?.trim() ?? '', city: params.city?.trim() ?? '' },
+        ] as const)
+      : ([...bookingKeys.all, 'clinics'] as const),
   clinic: (clinicSlug: string) =>
     [...bookingKeys.all, 'clinic', normalizeSlug(clinicSlug)] as const,
   slotsAll: (clinicSlug: string) =>

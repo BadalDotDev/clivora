@@ -8,7 +8,10 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { usePublicClinicQuery } from '../hooks/use-public-booking-queries';
 import { getBookingErrorMessage } from '../services/booking-errors';
-import { getPaymentModeLabel } from '../utils/booking-selection.utils';
+import {
+  getPaymentModeLabel,
+  type InitialBookingSelection,
+} from '../utils/booking-selection.utils';
 import { BookingConfirmationView } from './booking-confirmation-view';
 import { BookingStepper } from './booking-stepper';
 import { toVisibleBookingStep, useBookingWizardState } from './booking-wizard-state';
@@ -23,13 +26,14 @@ import { SlotHoldStep } from './slot-hold-step';
 
 export type BookingWizardProps = {
   clinicSlug: string;
+  initialSelection?: InitialBookingSelection;
 };
 
 function isClinicBookable(clinic: PublicClinicDetail): boolean {
   return clinic.branches.length > 0 && clinic.services.length > 0 && clinic.doctors.length > 0;
 }
 
-export function BookingWizard({ clinicSlug }: BookingWizardProps) {
+export function BookingWizard({ clinicSlug, initialSelection }: BookingWizardProps) {
   const normalizedSlug = clinicSlug.trim().toLowerCase();
   const clinicQuery = usePublicClinicQuery(normalizedSlug);
   const wizard = useBookingWizardState(normalizedSlug);
@@ -117,6 +121,7 @@ export function BookingWizard({ clinicSlug }: BookingWizardProps) {
       <SlotHoldStep
         key={`${normalizedSlug}:${wizard.holdResetKey}`}
         clinic={clinic}
+        initialSelection={wizard.holdResetKey === 0 ? initialSelection : undefined}
         showSelectionUi={wizard.currentStep === 'select'}
         disabled={paymentLockActive}
         onHoldCreated={wizard.handleHoldCreated}

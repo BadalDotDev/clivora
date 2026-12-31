@@ -8,6 +8,13 @@ export const publicClinicSlugParamSchema = z
   })
   .strict();
 
+export const publicClinicListQuerySchema = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    city: z.string().trim().max(80).optional(),
+  })
+  .strict();
+
 export const publicClinicSummarySchema = z
   .object({
     name: z.string().min(1),
@@ -15,6 +22,7 @@ export const publicClinicSummarySchema = z
     timezone: clinicTimezoneSchema,
     paymentMode: paymentModeSchema,
     isDemo: z.boolean(),
+    cities: z.array(z.string().min(1)).default([]),
     branchCount: z.number().int().min(1),
     doctorCount: z.number().int().min(1),
     serviceCount: z.number().int().min(1),
@@ -24,6 +32,8 @@ export const publicClinicSummarySchema = z
 export const publicClinicListResponseSchema = z
   .object({
     clinics: z.array(publicClinicSummarySchema),
+    cities: z.array(z.string().min(1)).default([]),
+    truncated: z.boolean().optional(),
   })
   .strict();
 
@@ -92,6 +102,7 @@ export const publicClinicDetailResponseSchema = z
   .strict();
 
 export type PublicClinicSlugParam = z.infer<typeof publicClinicSlugParamSchema>;
+export type PublicClinicListQuery = z.infer<typeof publicClinicListQuerySchema>;
 export type PublicClinicSummary = z.infer<typeof publicClinicSummarySchema>;
 export type PublicClinicListResponse = z.infer<typeof publicClinicListResponseSchema>;
 export type PublicBranch = z.infer<typeof publicBranchSchema>;

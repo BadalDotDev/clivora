@@ -151,6 +151,7 @@ export function DoctorDashboard() {
           isBusy={isActionBusy}
           allowCancel={false}
           showVideoLink
+          showPostConsultation
           onClose={() => setSelectedId(null)}
           onComplete={() =>
             void runAction(() => actions.complete.mutateAsync(selectedId), 'Marked as completed.')

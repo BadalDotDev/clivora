@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicResourceNotFoundError } from '../services/slot-hold.serialization';
 import { createPublicCatalogRouter } from './public-catalog.routes';
 
+const mockSearchPublicClinics = vi.fn();
 const mockListPublicClinics = vi.fn();
 const mockGetPublicClinicBySlug = vi.fn();
 
@@ -13,6 +14,7 @@ const summary = {
   timezone: 'Asia/Kolkata',
   paymentMode: 'pay_at_clinic',
   isDemo: true,
+  cities: ['Vapi'],
   branchCount: 1,
   doctorCount: 1,
   serviceCount: 1,
@@ -37,6 +39,7 @@ function createTestApp() {
   app.use(
     '/public',
     createPublicCatalogRouter({
+      searchPublicClinics: mockSearchPublicClinics,
       listPublicClinics: mockListPublicClinics,
       getPublicClinicBySlug: mockGetPublicClinicBySlug,
     }),
@@ -52,16 +55,22 @@ let app: ReturnType<typeof createTestApp>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockSearchPublicClinics.mockResolvedValue({ clinics: [summary], cities: ['Vapi'] });
   mockListPublicClinics.mockResolvedValue([summary]);
   mockGetPublicClinicBySlug.mockResolvedValue(detail);
   app = createTestApp();
 });
 
 describe('/public catalog routes', () => {
-  it('lists discoverable clinics without authentication', async () => {
+  it('lists and filters discoverable clinics without authentication', async () => {
     const res = await request(app).get('/public/clinics');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ clinics: [summary] });
+    expect(res.body).toEqual({ clinics: [summary], cities: ['Vapi'] });
+    expect(mockSearchPublicClinics).toHaveBeenCalledWith({});
+
+    const filteredRes = await request(app).get('/public/clinics?search=sunrise&city=Vapi');
+    expect(filteredRes.status).toBe(200);
+    expect(mockSearchPublicClinics).toHaveBeenCalledWith({ search: 'sunrise', city: 'Vapi' });
   });
 
   it('normalizes clinic slug and maps validation/404/500 cleanly', async () => {

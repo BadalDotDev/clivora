@@ -19,6 +19,7 @@ import { createDoctorAppointmentsRouter } from './routes/doctor-appointments.rou
 import { createDoctorScheduleRouter } from './routes/doctor-schedule.routes';
 import { createInviteRouter } from './routes/invite.routes';
 import { createMaintenanceRouter } from './routes/maintenance.routes';
+import { mountPostConsultationRoutes } from './routes/post-consultation-routes.mount';
 import { createPlatformClinicRouter } from './routes/platform-clinic.routes';
 import { createPublicBookingManageRouter } from './routes/public-booking-manage.routes';
 import { createPublicBookingPaymentsRouter } from './routes/public-booking-payments.routes';
@@ -151,6 +152,7 @@ export function createApp(config: Config): Express {
   app.use('/doctor', createDoctorAppointmentsRouter(config, doctorAppointmentsService));
   app.use('/doctor', createDoctorScheduleRouter(config, availabilityService, timeOffService));
   mountVideoRoutes(app, config, prisma, emailService);
+  mountPostConsultationRoutes(app, config, prisma, emailService);
   app.use('/invites', createInviteRouter(config, emailService));
   app.use('/internal/maintenance', createMaintenanceRouter(config, maintenanceService));
   app.use('/platform/clinics', createPlatformClinicRouter(config, clinicService));
